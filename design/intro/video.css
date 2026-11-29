@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  --intro-background: #211C26;
+  --intro-ink: #F2E6DD;
+  --intro-accent: #E5A6B4;
+  --intro-fit: contain;
+}
+
+body {
+  margin: 0;
+  background: var(--intro-background);
+  color: var(--intro-ink);
+  font: 15px 'Segoe UI', sans-serif;
+}
+
+#intro {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  object-fit: var(--intro-fit);
+}
+
+#skip {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  padding: 8px 14px;
+  background: var(--intro-background);
+  color: var(--intro-ink);
+  border: 1px solid var(--intro-accent);
+  border-radius: 4px;
+}
+
+#skip:focus-visible {
+  outline: 2px solid var(--intro-accent);
+  outline-offset: 3px;
+}

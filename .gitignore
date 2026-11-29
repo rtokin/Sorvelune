@@ -1,0 +1,17 @@
+/.build/
+/Sorvelune Setup.exe
+!/design/art/
+**/bin/
+**/obj/
+**/previous/
+**/custom-backups/
+**/webview-profile/
+/design/intro/media/
+/design/codex/theme-gallery.html
+*.pdb
+*.exe
+*.lnk
+*.zip
+*.log
+*.tmp
+.env*

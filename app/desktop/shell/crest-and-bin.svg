@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100">
+  <defs>
+    <linearGradient id="metal" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f8e9bf"/><stop offset=".50" stop-color="#dbc096"/><stop offset="1" stop-color="#af8465"/>
+    </linearGradient>
+    <linearGradient id="rose" x2=".78" y2="1">
+      <stop stop-color="#efbcc5"/><stop offset=".52" stop-color="#bc778c"/><stop offset="1" stop-color="#7e475d"/>
+    </linearGradient>
+    <path id="wing" d="M44 45 C34 36 21 29 4 14 C6 33 12 48 21 54 C20 46 22 43 25 41 C30 46 34 51 37 58 C36 52 38 48 44 48 Z"/>
+    <symbol id="crest" viewBox="0 0 96 96">
+      <g fill="url(#rose)" stroke="#543644" stroke-width="2.7" stroke-linejoin="round">
+        <use href="#wing"/><use href="#wing" transform="translate(96) scale(-1 1)"/>
+      </g>
+      <g fill="url(#metal)">
+        <path d="M4 14 Q26 33 43 42 L42 47 C29 37 19 32 12 26 Q14 39 21 53 C12 44 7 31 4 14 Z"/>
+        <path d="M92 14 Q70 33 53 42 L54 47 C67 37 77 32 84 26 Q82 39 75 53 C84 44 89 31 92 14 Z"/>
+      </g>
+      <path fill="url(#metal)" stroke="#543644" stroke-width="3" stroke-linejoin="round"
+            d="M30 28 L41 38 L48 18 L55 38 L66 28 L60 55 L48 63 L36 55 Z"/>
+      <path fill="#67364d" d="M35 36 L42 43 L48 26 L54 43 L61 36 L56 51 L48 56 L40 51 Z"/>
+      <path fill="url(#metal)" stroke="#533646" stroke-width="2.5"
+            d="M48 43 L61 55 L48 81 L35 55 Z"/>
+      <path fill="#d48d9e" d="M48 48 L56.5 56 L48 72 L39.5 56 Z"/>
+      <path fill="#a0506c" d="M48 52 L56.5 56 L48 72 Z"/>
+      <path fill="#f7c5cb" d="M48 48 L48 52 L39.5 56 Z"/>
+    </symbol>
+    <symbol id="crest-small" viewBox="0 0 96 96">
+      <path fill="#d493a4" stroke="#543644" stroke-width="4" stroke-linejoin="round"
+        d="M4 12 Q25 30 42 38 L48 15 L54 38 Q71 30 92 12 Q88 42 73 54 Q74 46 70 42 Q62 48 57 59 L48 78 L39 59 Q34 48 26 42 Q22 46 23 54 Q8 42 4 12 Z"/>
+      <path fill="#eed2a5" d="M27 25 L41 37 L48 15 L55 37 L69 25 L60 54 L48 65 L36 54 Z"/>
+      <path fill="#ae5775" d="M48 39 L57 52 L48 70 L39 52 Z"/>
+    </symbol>
+    <linearGradient id="bin-velvet" x2=".12" y2="1">
+      <stop stop-color="#B36C8B"/><stop offset=".48" stop-color="#8C4463"/><stop offset="1" stop-color="#542642"/>
+    </linearGradient>
+    <linearGradient id="bin-rim" x2=".8" y2="1">
+      <stop stop-color="#F2CBCF"/><stop offset=".55" stop-color="#E5A6B4"/><stop offset="1" stop-color="#B67590"/>
+    </linearGradient>
+    <g id="bin-case">
+      <path fill="url(#bin-velvet)" stroke="#E5A6B4" stroke-width="2.2" stroke-linejoin="round"
+        d="M20 33 Q48 40 76 33 L70 78 Q69 83 64 84 H32 Q27 83 26 78 Z"/>
+      <path fill="none" stroke="#E5A6B4" stroke-opacity=".8" stroke-width="1.65" stroke-linecap="round"
+        d="M31 46 L35 72 Q35.8 76 40 76 M65 46 L61 72 Q60.2 76 56 76"/>
+      <path fill="#56273F" stroke="#DEBF91" stroke-width="1.6" stroke-linejoin="round"
+        d="M48 45 L55 57 L48 69 L41 57 Z"/>
+      <path fill="#E5A6B4" d="M48 50 L52 57 L48 64 L44 57 Z"/>
+      <path fill="none" stroke="#F3CDD2" stroke-width="1.1" opacity=".74" d="M30 73 Q31 80 37 80 H59 Q65 80 66 73"/>
+    </g>
+    <path id="bin-crown" fill="url(#bin-rim)" stroke="#754358" stroke-width="1.05" stroke-linejoin="round"
+      d="M14 22 L23 26 L37 25 L48 15 L59 25 L73 26 L82 22 L78 34 Q48 42 18 34 Z"/>
+    <g id="bin-brooch">
+      <path fill="#704056" d="M38 26 L43 29 L48 22 L53 29 L58 26 L53 32 L43 32 Z"/>
+      <path fill="#DCC096" d="M48 23 L51 27 L48 31 L45 27 Z"/>
+    </g>
+    <symbol id="empty" viewBox="0 0 96 96">
+      <use href="#bin-case"/>
+      <use href="#bin-crown"/><use href="#bin-brooch"/>
+    </symbol>
+    <symbol id="full" viewBox="0 0 96 96">
+      <use href="#bin-case"/>
+      <path fill="#52283D" stroke="#B67590" stroke-width="1.6" stroke-linejoin="round"
+        d="M21 33 Q48 24 75 33 Q49 43 21 33 Z"/>
+      <path fill="#D9ADBE" stroke="#70374F" stroke-width="1.5" stroke-linejoin="round"
+        d="M48 34 L49 23 L58 17 L69 21 L68 31 L61 37 Z"/>
+      <g transform="rotate(-15 20 30) translate(0 -2)"><use href="#bin-crown"/><use href="#bin-brooch"/></g>
+    </symbol>
+    <g id="bin-case-small">
+      <path fill="#E5A6B4" d="M19 34 Q48 40 77 34 L71 80 Q70 85 64 85 H32 Q26 85 25 80 Z"/>
+      <path fill="#854660" d="M25 41 Q48 46 71 41 L66 77 Q65 80 61 80 H35 Q31 80 30 77 Z"/>
+      <path fill="#E9C79C" d="M48 48 L56 61 L48 74 L40 61 Z"/>
+      <path fill="#B36780" d="M48 54 L52 61 L48 68 L44 61 Z"/>
+    </g>
+    <path id="bin-crown-small" fill="#E5A6B4" d="M11 22 L23 26 L35 25 L48 14 L61 25 L73 26 L85 22 L80 33 Q48 41 16 33 Z"/>
+    <symbol id="empty-small" viewBox="0 0 96 96">
+      <use href="#bin-case-small"/><use href="#bin-crown-small"/>
+    </symbol>
+    <symbol id="full-small" viewBox="0 0 96 96">
+      <use href="#bin-case-small"/>
+      <path fill="#BC8098" d="M45 35 L47 23 L58 17 L70 23 L68 34 L59 39 Z"/>
+      <use href="#bin-crown-small" transform="rotate(-16 19 30) translate(0 -2)"/>
+    </symbol>
+  </defs>
+  <use href="#crest" width="100" height="100"/>
+  <use href="#empty" x="100" width="100" height="100"/>
+  <use href="#full" x="200" width="100" height="100"/>
+</svg>

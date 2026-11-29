@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sorvelune · Темы Codex</title>
+<!-- __FONT_LICENSE__ -->
+<style>
+@font-face{font-family:Cormorant;src:url(data:font/ttf;base64,__FONT_Roman__) format('truetype');font-weight:300 700}
+@font-face{font-family:Cormorant;src:url(data:font/ttf;base64,__FONT_Italic__) format('truetype');font-style:italic;font-weight:300 700}
+:root{--surface:#211c26;--ink:#f2e6dd;--accent:#e5a6b4;--skill:#d9c093;--line:color-mix(in srgb,var(--ink) 26%,var(--surface));color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--surface);color:var(--ink);font:16px/1.5 'Segoe UI',sans-serif}
+main{max-width:900px;margin:auto;padding:clamp(12px,4vw,36px)}
+header,.proof{position:relative;isolation:isolate;overflow:hidden;border-radius:4px}
+.poster,.proof img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% 38%;z-index:-1}
+header{background:#211c26;min-height:168px;height:clamp(168px,31vw,272px);padding:clamp(19px,5vw,45px);display:flex;flex-direction:column;justify-content:center;color:#f2e6dd}
+header::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#211c26aa,transparent 65%)}
+h1{font:500 clamp(46px,9vw,96px)/.95 Cormorant,Georgia,serif;letter-spacing:-.044em;margin:0}h1 i{color:#e5a6b4}
+header p{margin:.6em 0 0;color:#e5d7cc;font-size:13px;letter-spacing:.08em}
+h2,legend{font-size:18px;font-weight:640;margin:0 0 .6em}
+fieldset{border:0;padding:0;margin:1.5em 0 1em;display:flex;gap:.5em;flex-wrap:wrap}label.choice{display:inline-flex;gap:.48em;align-items:center;border:1px solid var(--line);padding:.55em .9em;border-radius:4px;cursor:pointer}input{accent-color:var(--accent)}label:has(input:checked){border-color:var(--accent)}
+.action{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button{background:var(--accent);color:var(--surface);border:0;border-radius:4px;font:600 15px 'Segoe UI',sans-serif;padding:.7em 1em;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--skill);outline-offset:3px}#message{font-size:14px}
+details{margin:.7em 0 1.3em}summary{width:fit-content;cursor:pointer}textarea{width:100%;display:block;margin-top:.5em;height:4.6em;padding:.55em;color:inherit;background:var(--surface);border:1px solid var(--line);font:13px/1.4 'Cascadia Mono',monospace;resize:vertical}
+.tip{margin:.8em 0;font-size:14px}.proof{border:1px solid var(--line)}.sheet{opacity:var(--app-opacity,.855);background:var(--surface);padding:clamp(16px,3vw,30px)}
+.sheet h2{margin-bottom:.25em}.sheet p{max-width:48ch;margin:0 0 .8em}.diff{display:grid;gap:.18em;font:14px/1.5 'Cascadia Mono',Consolas,monospace;overflow-wrap:anywhere}.minus{color:var(--removed)}.plus{color:var(--added)}#fonts{font-size:14px}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:.7em;margin:1.1em 0}li{display:flex;align-items:center;gap:.65em}li i{background:var(--color);width:23px;height:23px;border:1px solid var(--line);border-radius:50%;flex:none}li b,li small{display:block}li b{font-weight:500}li small{font:12px 'Cascadia Mono',monospace}
+@media(min-width:440px){ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:700px){ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){main{padding:10px}.choice{font-size:14px}.diff{font-size:13px}}
+</style></head>
+<body><main>
+<header><img class="poster" src="data:image/jpeg;base64,__ART__" alt="Эмблема в сумеречном зале"><h1>Sorve<i>lune</i></h1><p>Темы для Codex</p></header>
+<fieldset><legend>Вариант оформления</legend><label class="choice"><input type="radio" name="mode" value="0" checked>Тёмная · Бархат</label><label class="choice"><input type="radio" name="mode" value="1">Светлая · Бумага</label></fieldset>
+<div class="action"><button id="copy" type="button">Скопировать тему</button><span id="message" role="status"></span></div>
+<p class="tip">В настройках внешнего вида Codex нажмите «Импорт» на карточке <strong id="card">тёмной темы</strong> и вставьте строку.</p>
+<details id="raw"><summary>Строка для ручного копирования</summary><textarea id="payload" readonly aria-label="Строка импорта" spellcheck="false"></textarea></details>
+<section class="proof" aria-labelledby="caption"><img id="proof-art" alt=""><div class="sheet"><h2 id="caption">Текст поверх фона</h2><p>Пока читаешь переписку, лицо Крул остаётся сбоку. Золото на троне отмечает край рисунка.</p><div class="diff" aria-label="Удалённая и добавленная строки"><span class="minus">− const place = "courtyard";</span><span class="plus">+ const place = "throne";</span></div></div></section>
+<p id="fonts"></p><ul id="swatches" aria-label="Цвета темы"></ul></main>
+<script>
+const palettes = __PALETTES__;
+const el = id => document.getElementById(id);
+el('proof-art').src = document.querySelector('.poster').src;
+function select(index){
+ const {code,value} = palettes[index], {theme,variant,codeThemeId} = value;
+ const {diffAdded,diffRemoved,skill} = theme.semanticColors;
+ const colors = {surface:theme.surface,ink:theme.ink,accent:theme.accent,added:diffAdded,removed:diffRemoved,skill};
+ for (const [name,color] of Object.entries(colors)) document.documentElement.style.setProperty('--'+name,color);
+ document.documentElement.style.colorScheme = variant;
+ document.documentElement.style.setProperty('--app-opacity', (variant === 'dark' ? 218 : 234) / 255);
+ const labels = [['Фон',theme.surface],['Текст',theme.ink],['Акцент',theme.accent],['Метки навыков',skill],['Добавление',diffAdded],['Удаление',diffRemoved]];
+ el('swatches').replaceChildren(...labels.map(([label,color])=>{
+   const row=document.createElement('li'),dot=document.createElement('i'),desc=document.createElement('span'),name=document.createElement('b'),hex=document.createElement('small');
+   dot.style.setProperty('--color',color); name.textContent=label; hex.textContent=color.toUpperCase();desc.append(name,hex);row.append(dot,desc);return row;
+ }));
+ const presets={github:'GitHub',xcode:'Xcode'};
+ const preset=(presets[codeThemeId] || codeThemeId)+' '+(variant==='dark'?'Dark':'Light');
+ el('fonts').textContent=preset+' · '+theme.fonts.ui+' для текста · '+theme.fonts.code+' для кода';
+ el('payload').value=code;el('card').textContent=variant==='dark'?'тёмной темы':'светлой темы';el('message').textContent='';
+}
+for(const input of document.querySelectorAll('[name=mode]')) input.addEventListener('change',()=>select(Number(input.value)));
+el('copy').addEventListener('click',async()=>{
+ try { await navigator.clipboard.writeText(el('payload').value); el('message').textContent='Тема скопирована.'; }
+ catch { el('raw').open=true; el('payload').focus(); el('payload').select(); el('message').textContent='Строка выделена. Нажмите Ctrl+C.'; }
+});
+select(0);
+</script></body></html>
