@@ -44,13 +44,13 @@ internal static class SetupFiles
         return false;
     }
 
-    internal static void Install(Action<string> progress)
+    internal static string Configure(string action, string component, string apps, string palette, Action<string> progress)
     {
         if (!Supported()) throw new InvalidOperationException("Windows 10 (19041+) or Windows 11, x64 or ARM64.");
         string stage = CreateStage();
         try
         {
-            if (!HasRuntime())
+            if (action != "Restore" && component != "Windows" && !HasRuntime())
             {
                 progress("runtime");
                 string boot = Path.Combine(stage, BootstrapName);
@@ -60,29 +60,16 @@ internal static class SetupFiles
             }
 
             progress("extract");
-            Extract(stage);
-            progress("windows");
-            RunPowerShell(Path.Combine(stage, "Setup.ps1"), "Install");
-            CopyDirectory(Path.Combine(stage, "themes"), Path.Combine(Home, "themes"));
-            CopyDirectory(Path.Combine(stage, "Licenses"), Path.Combine(Home, "licenses"));
+            Extract(stage, action, component);
+            progress("apply");
+            var script = Path.Combine(stage, "Setup.ps1");
+            var info = PowerShell("-NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" +
+                script + "\" -Action " + action + " -Component " + component + " -AppsMode " + apps + " -Palette " + palette);
+            string output = Run(info, 300000);
+            return output.Contains("SORVELUNE_MANUAL_THEME") ? "manual-theme" : "ok";
         }
         finally { DeleteStage(stage); }
     }
-
-    internal static void Restore()
-    {
-        if (!IsInstalled) throw new InvalidOperationException("No saved Windows appearance was found.");
-        RunPowerShell(Path.Combine(Home, "Setup.ps1"), "Restore");
-    }
-
-    internal static void Reset()
-    {
-        if (!Directory.Exists(Custom)) return;
-        string saved = Path.Combine(Home, "custom-backups");
-        Directory.CreateDirectory(saved);
-        Directory.Move(Custom, Path.Combine(saved, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")));
-    }
-
     internal static void SetVideo(string selected)
     {
         string ext = Path.GetExtension(selected).ToLowerInvariant();
@@ -116,12 +103,12 @@ internal static class SetupFiles
         string stage = CreateStage();
         try
         {
-            Extract(stage);
+            Extract(stage, null, null);
             string boot = Path.Combine(stage, BootstrapName);
             WriteResource("Sorvelune.WebView2", boot);
             VerifySignature(boot, false);
             foreach (string file in new[] { "Setup.ps1", @"payload\win-x64\Sorvelune Launcher.exe",
-                @"payload\win-arm64\Sorvelune Launcher.exe", @"themes\theme-gallery.html" })
+                @"payload\win-arm64\Sorvelune Launcher.exe", @"themes\theme-gallery.html", @"themes\codex-appearance.ps1", @"payload\common\desktop\desktop-wallpaper.png", @"payload\win-x64\wallpaper\chat-backdrop.jpg" })
                 if (!File.Exists(Path.Combine(stage, file))) throw new InvalidDataException(file);
             return HasRuntime() ? "WebView2 already installed" : "WebView2 bootstrapper ready";
         }
@@ -144,7 +131,7 @@ internal static class SetupFiles
         catch (UnauthorizedAccessException) { }
     }
 
-    private static void Extract(string stage)
+    private static void Extract(string stage, string action, string component)
     {
         string prefix = Path.GetFullPath(stage) + Path.DirectorySeparatorChar;
         using (var stream = Resource("Sorvelune.Payload"))
@@ -152,6 +139,16 @@ internal static class SetupFiles
         {
             foreach (var entry in archive.Entries)
             {
+                string name = entry.FullName.Replace('\\', '/');
+                if (action == "Restore" && name != "Setup.ps1") continue;
+                if (component == "Windows" && (name.StartsWith("payload/win-") || name.StartsWith("themes/"))) continue;
+                if (action != null && name.StartsWith("payload/win-"))
+                {
+                    string arch = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ??
+                        Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE");
+                    string native = arch == "ARM64" ? "payload/win-arm64/" : "payload/win-x64/";
+                    if (!name.StartsWith(native, StringComparison.OrdinalIgnoreCase)) continue;
+                }
                 string target = Path.GetFullPath(Path.Combine(stage, entry.FullName));
                 if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || entry.FullName.IndexOf(':') >= 0)
                     throw new InvalidDataException("Invalid archive path.");
@@ -166,13 +163,6 @@ internal static class SetupFiles
                     input.CopyTo(output);
             }
         }
-    }
-
-    private static void CopyDirectory(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (string source in Directory.GetFiles(from))
-            PutFile(source, Path.Combine(to, Path.GetFileName(source)));
     }
 
     private static void PutFile(string source, string target)
@@ -244,13 +234,7 @@ internal static class SetupFiles
         Run(info, install ? 600000 : 30000);
     }
 
-    private static void RunPowerShell(string file, string action)
-    {
-        var info = PowerShell("-NoLogo -NoProfile -NonInteractive -File \"" + file + "\" -Action " + action);
-        Run(info, 120000);
-    }
-
-    private static void Run(ProcessStartInfo info, int timeout)
+    private static string Run(ProcessStartInfo info, int timeout)
     {
         using (var process = Process.Start(info))
         {
@@ -269,6 +253,7 @@ internal static class SetupFiles
                 if (detail.Length > 1200) detail = detail.Substring(0, 1200);
                 throw new InvalidOperationException("Setup returned " + process.ExitCode + ". " + detail);
             }
+            return output.GetAwaiter().GetResult();
         }
     }
 }

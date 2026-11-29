@@ -50,6 +50,8 @@ foreach ($name in 'theme-gallery.html','velvet-dark.txt','paper-light.txt') {
     Copy-Item -LiteralPath (Join-Path $root "design\codex\$name") -Destination $themes
 }
 
+Copy-Item -LiteralPath (Join-Path $root 'app\launcher\codex-appearance.ps1') -Destination $themes
+
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $helper = Join-Path $work 'Sorvelune Backdrop.exe'
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'app\launcher\wallpaper') -Filter '*.cs' -File | ForEach-Object FullName)
@@ -70,6 +72,8 @@ foreach ($rid in 'win-x64','win-arm64') {
 }
 $notices = Join-Path $stage 'Licenses'
 [void][IO.Directory]::CreateDirectory($notices)
+Copy-Item -LiteralPath (Join-Path $root 'design\art\CREDITS.md') -Destination $notices
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $notices 'Sorvelune-MIT.txt')
 $resolved = Join-Path $work 'obj\bin\Sorvelune.Launcher\release_win-x64\Sorvelune Launcher.deps.json'
 $libraries = (Get-Content -Raw -LiteralPath $resolved | ConvertFrom-Json).libraries.PSObject.Properties.Name
 foreach ($spec in @(

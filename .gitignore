@@ -1,5 +1,5 @@
 /.build/
-/Sorvelune Setup.exe
+/Sorvelune-Setup.sha256
 !/design/art/
 **/bin/
 **/obj/

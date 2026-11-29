@@ -3,7 +3,7 @@ param([string]$Output, [string]$Payload)
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
-if (!$Output) { $Output = Join-Path $project 'Sorvelune Setup.exe' }
+if (!$Output) { $Output = Join-Path $project 'Sorvelune-Setup.exe' }
 $work = Join-Path $project '.build\setup-exe'
 [void][IO.Directory]::CreateDirectory($work)
 $oldTemp,$oldTmp,$oldPreference = $env:TEMP,$env:TMP,$ProgressPreference
@@ -40,6 +40,9 @@ try {
     if ($LASTEXITCODE) { throw 'Could not build the installer.' }
     if ([IO.File]::Exists($target)) { [IO.File]::Replace($staged,$target,[NullString]::Value) }
     else { [IO.File]::Move($staged,$target) }
+    $hash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hashFile = [IO.Path]::ChangeExtension($target, '.sha256')
+    [IO.File]::WriteAllText($hashFile, $hash + '  ' + [IO.Path]::GetFileName($target) + [Environment]::NewLine, [Text.Encoding]::ASCII)
     Write-Output $target
 } finally {
     $env:TEMP,$env:TMP,$ProgressPreference = $oldTemp,$oldTmp,$oldPreference

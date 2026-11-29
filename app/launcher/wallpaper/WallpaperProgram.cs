@@ -22,9 +22,11 @@ internal static class WallpaperProgram
         if (args.Length == 2 && args[0] == "--guard") return WatchOwner(args[1]);
         if (args.Length != 0 && !(args.Length == 1 && args[0] == "--attach")) return 64;
 
-        bool first;
-        using (var mutex = new Mutex(true,MutexName,out first)) {
-            if (!first) return 0;
+        // Both releases can be installed. Only one of their helpers should control window opacity.
+        bool first, firstKrul;
+        using (var mutex = new Mutex(true,MutexName,out first))
+        using (var krul = new Mutex(true,@"Local\KrulTepes.Wallpaper.v1",out firstKrul)) {
+            if (!first || !firstKrul) return 0;
             try {
                 string media = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallpaper");
                 if (!Directory.Exists(media)) return 2;

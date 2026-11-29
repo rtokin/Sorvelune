@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([ValidateSet('Backup','Capture','Restore','Apply','Preset','Status')][string]$Action = 'Status')
+param(
+    [ValidateSet('Backup','Capture','Restore','Apply','Preset','Status')][string]$Action = 'Status',
+    [ValidateSet('Keep','Dark','Light')][string]$AppsMode = 'Keep'
+)
 
 $ErrorActionPreference = 'Stop'
 $registry = [Microsoft.Win32.Registry]::CurrentUser
@@ -8,6 +11,8 @@ $previous = Join-Path $PSScriptRoot 'previous'
 $beforeFile = Join-Path $previous 'before.json'
 $afterFile = Join-Path $previous 'after.json'
 $themeCopy = Join-Path $previous 'before.theme'
+$appsModeFile = Join-Path $previous 'apps-mode.json'
+$personalizeKey = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $scratch = Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.build\desktop\colors'
 $mapping = [ordered]@{
     'Software\Microsoft\Windows\CurrentVersion\Explorer\Accent' = @('AccentPalette','StartColorMenu','AccentColorMenu','MotionAccentId_v1.00')
@@ -31,7 +36,8 @@ $presetValues = @{
 
 function Get-Selection {
     $themeKey = $registry.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Themes')
-    try { $themePath = $themeKey.GetValue('CurrentTheme') } finally { $themeKey.Dispose() }
+    try { $themePath = if ($themeKey) { $themeKey.GetValue('CurrentTheme') } }
+    finally { if ($themeKey) { $themeKey.Dispose() } }
     $rows = foreach ($path in $mapping.Keys) {
         $key = $registry.OpenSubKey($path)
         try {
@@ -103,6 +109,28 @@ function Set-Entry($row) {
 
 function Test-Same($a,$b) { return ($a.Kind -eq $b.Kind -and $a.Value -eq $b.Value) }
 
+function Get-AppsMode {
+    $key = $registry.OpenSubKey($personalizeKey)
+    try {
+        $row = [pscustomobject]@{Key=$personalizeKey; Name='AppsUseLightTheme'; Kind=$null; Value=$null}
+        if ($key -and $key.GetValueNames() -contains $row.Name) {
+            $row.Kind = $key.GetValueKind($row.Name).ToString()
+            $row.Value = $key.GetValue($row.Name)
+            if ($row.Kind -ne 'DWord' -or $row.Value -notin 0,1) { throw 'Unrecognized Windows app color mode.' }
+        }
+        return $row
+    } finally { if ($key) { $key.Dispose() } }
+}
+
+function Read-AppsBackup {
+    $saved = [IO.File]::ReadAllText($appsModeFile) | ConvertFrom-Json -ErrorAction Stop
+    if ($saved.Version -ne 1 -or $saved.User -ne $sid -or !$saved.PSObject.Properties['Value'] -or
+        ($null -ne $saved.Value -and (($saved.Value -isnot [int] -and $saved.Value -isnot [long]) -or $saved.Value -notin 0,1))) {
+        throw 'Invalid Windows app color backup.'
+    }
+    return [pscustomobject]@{Key=$personalizeKey; Name='AppsUseLightTheme'; Kind=$(if ($null -ne $saved.Value) {'DWord'}); Value=$saved.Value}
+}
+
 function Test-Managed($old, $new, [bool]$preset) {
     if (!$preset) { return !(Test-Same $old $new) }
     return $presetValues.ContainsKey($new.Name) -and ($new.Name -ne 'AutoColorization' -or $null -ne $new.Kind)
@@ -122,7 +150,7 @@ try {
     if ($Action -eq 'Backup') {
         if (![IO.File]::Exists($beforeFile)) {
             [void][IO.Directory]::CreateDirectory($previous)
-            if ($current.ThemePath -and [IO.File]::Exists($current.ThemePath)) { [IO.File]::Copy($current.ThemePath,$themeCopy,$false) }
+            if ($current.ThemePath -and [IO.File]::Exists($current.ThemePath)) { [IO.File]::Copy($current.ThemePath,$themeCopy,$true) }
             Save-New $current $beforeFile
         }
         [void](Read-Snapshot $beforeFile)
@@ -162,6 +190,19 @@ try {
         [IO.Path]::GetFullPath($current.ThemePath).StartsWith($themeDir,[StringComparison]::OrdinalIgnoreCase) -and [IO.File]::Exists($current.ThemePath)
     $changedRows = @()
     $changedFields = @()
+    $manageApps = if ($Action -eq 'Restore') { [IO.File]::Exists($appsModeFile) } else { $AppsMode -ne 'Keep' }
+    $changedApps = $false
+    if ($manageApps) {
+        $currentApps = Get-AppsMode
+        if (![IO.File]::Exists($appsModeFile)) {
+            Save-New ([ordered]@{Version=1; User=$sid; Value=$currentApps.Value}) $appsModeFile
+        }
+        $targetApps = Read-AppsBackup
+        if ($Action -ne 'Restore') {
+            $targetApps.Kind = 'DWord'
+            $targetApps.Value = [int]($AppsMode -eq 'Light')
+        }
+    }
     try {
         for ($i=0; $i -lt $current.Values.Count; $i++) {
             if (!(Test-Managed $before.Values[$i] $after.Values[$i] $isPreset) -or (Test-Same $current.Values[$i] $target.Values[$i])) { continue }
@@ -175,7 +216,11 @@ try {
                 [Sorvelune.Colors.DesktopColor]::WriteField($current.ThemePath,$name,$target.Fields.$name)
             }
         }
-        if ($changedRows.Count -or $changedFields.Count) { [Sorvelune.Colors.DesktopColor]::Refresh() }
+        if ($manageApps -and !(Test-Same $currentApps $targetApps)) {
+            $changedApps = $true
+            Set-Entry $targetApps
+        }
+        if ($changedRows.Count -or $changedFields.Count -or $changedApps) { [Sorvelune.Colors.DesktopColor]::Refresh() }
         $actual = Get-Selection
         # The desktop window manager can recalculate its two legacy color values
         # while Explorer processes the palette change. Preserve the captured pair.
@@ -191,11 +236,14 @@ try {
             if ((Test-Managed $before.Values[$i] $after.Values[$i] $isPreset) -and !(Test-Same $actual.Values[$i] $target.Values[$i])) { throw "Windows did not retain $($target.Values[$i].Name)." }
         }
         foreach ($name in $changedFields) { if ($actual.Fields.$name -ne $target.Fields.$name) { throw "Could not set theme field $name." } }
+        if ($manageApps -and !(Test-Same (Get-AppsMode) $targetApps)) { throw 'Windows did not retain the selected app color mode.' }
+        if ($manageApps -and $Action -eq 'Restore') { [IO.File]::Delete($appsModeFile) }
         Write-Output "$Action finished. Changed registry entries: $($changedRows.Count), theme fields: $($changedFields.Count)."
     } catch {
         $fault = $_
         foreach ($i in $changedRows) { Set-Entry $current.Values[$i] }
         foreach ($name in $changedFields) { [Sorvelune.Colors.DesktopColor]::WriteField($current.ThemePath,$name,$current.Fields.$name) }
+        if ($changedApps) { Set-Entry $currentApps }
         [Sorvelune.Colors.DesktopColor]::Refresh()
         throw $fault
     }

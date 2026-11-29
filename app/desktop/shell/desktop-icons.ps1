@@ -10,10 +10,10 @@ $backup = Join-Path $PSScriptRoot 'previous'
 $snapshot = Join-Path $backup 'desktop-icons.json'
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $hive = [Microsoft.Win32.Registry]::CurrentUser
-$wsh = New-Object -ComObject WScript.Shell
+$wsh = if (!$BinOnly) { New-Object -ComObject WScript.Shell }
 
 function Get-Shortcut {
-    if (!(Test-Path -LiteralPath $linkPath -PathType Leaf)) { return }
+    if ($BinOnly -or !(Test-Path -LiteralPath $linkPath -PathType Leaf)) { return }
     $lnk = $wsh.CreateShortcut($linkPath)
     if ([IO.Path]::GetFileName($lnk.TargetPath) -ieq 'Sorvelune Launcher.exe' -and $lnk.Arguments -eq '--animated') {
         return $lnk

@@ -54,7 +54,7 @@ internal sealed class StartupWindow : Form
         this.verify = verify;
         this.verifySkip = verifySkip;
         attachWallpaper = animated && !verify;
-        Text = "Sorvelune";
+        Text = "Codex · Krul Tepes";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -203,7 +203,7 @@ internal sealed class StartupWindow : Form
             catch (COMException error)
             {
                 Result = 3;
-                MessageBox.Show(this, $"Windows не смогла открыть Codex. Проверьте, установлено ли приложение ChatGPT. Код ошибки {error.HResult:X8}.",
+                MessageBox.Show(this, $"Windows не удалось открыть приложение Codex. Установите Codex для Windows и снова откройте ярлык. Код ошибки {error.HResult:X8}.",
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }

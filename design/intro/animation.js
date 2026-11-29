@@ -20,8 +20,8 @@ const labels = isRussian
   : { skip: 'Skip', skipIntro: 'Skip the intro', replay: 'Watch again', show: 'Watch the intro' };
 if (!isRussian) {
   document.documentElement.lang = 'en';
-  stage.setAttribute('aria-label', 'Sorvelune Codex intro');
-  layer['.rank'].textContent = 'Velvet and Brass';
+  stage.setAttribute('aria-label', 'Krul Tepes Codex intro');
+  layer['.rank'].textContent = 'Third Progenitor';
   document.querySelector('#error').textContent = 'Could not load the intro artwork.';
 }
 control.firstChild.textContent = labels.skip + ' ';

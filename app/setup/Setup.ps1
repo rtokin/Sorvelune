@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([ValidateSet('Install','Restore')][string]$Action = 'Install')
+param(
+    [ValidateSet('Install','Restore','Reset')][string]$Action = 'Install',
+    [ValidateSet('Windows','Codex','Both')][string]$Component = 'Both',
+    [ValidateSet('Keep','Dark','Light')][string]$AppsMode = 'Keep',
+    [ValidateSet('Dark','Light')][string]$Palette = 'Dark'
+)
 
 $ErrorActionPreference = 'Stop'
 $installed = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Sorvelune\WindowsKit'
 $statePath = Join-Path $installed 'installation.json'
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-$shortcutPath = Join-Path $desktop 'Codex - Sorvelune.lnk'
+$shortcutPath = Join-Path $desktop 'Codex - Krul Tepes.lnk'
 $userId = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $personalize = 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $registry = [Microsoft.Win32.Registry]::CurrentUser
@@ -59,142 +64,208 @@ function Copy-Package([string]$from, [string]$to) {
     }
 }
 
+function Test-OwnShortcut([string]$path) {
+    if (![IO.File]::Exists($path)) { return $false }
+    $link = $wsh.CreateShortcut($path)
+    return ($link.TargetPath -eq $launcher -and $link.Arguments -eq '--animated')
+}
+
 function Set-Launcher {
-    $link = $wsh.CreateShortcut($shortcutPath)
-    if ([IO.File]::Exists($shortcutPath) -and ($link.TargetPath -ne $launcher -or $link.Arguments -ne '--animated')) {
-        throw 'The desktop already contains a different shortcut named Codex - Sorvelune.'
+    if ([IO.File]::Exists($shortcutPath) -and !(Test-OwnShortcut $shortcutPath)) {
+        throw 'Rename the existing Codex - Krul Tepes shortcut before installing.'
     }
+    $link = $wsh.CreateShortcut($shortcutPath)
     $link.TargetPath = $launcher
     $link.Arguments = '--animated'
     $link.WorkingDirectory = Split-Path $launcher
-    $link.IconLocation = (Join-Path $shellRoot 'shell\sorvelune.ico') + ',0'
-    $link.Description = 'Sorvelune / Codex'
+    $link.IconLocation = (Join-Path (Split-Path $launcher) 'sorvelune.ico') + ',0'
+    $link.Description = 'Codex / Krul Tepes'
     $link.Save()
-    [SorveluneShellIcons]::Notify($shortcutPath)
+    if (Test-OwnShortcut $oldShortcut) { [IO.File]::Delete($oldShortcut) }
 }
 
-function Restore-Settings {
-    if (Test-Path -LiteralPath (Join-Path $shellRoot 'shell-colors\previous\after.json')) {
-        & $colors -Action Restore
+function Stop-Backdrop {
+    $running = @(Get-Process -Name 'Sorvelune Backdrop' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $helper })
+    if (!$running.Count) { return }
+    $stop = Start-Process -FilePath $helper -ArgumentList '--stop' -WindowStyle Hidden -PassThru
+    if (!$stop.WaitForExit(5000) -or $stop.ExitCode -ne 0) { throw 'Could not stop the Codex backdrop.' }
+    foreach ($process in $running) {
+        if (!$process.WaitForExit(5000)) { throw 'Close Codex and try again.' }
     }
-    Set-WindowsMode $state.WindowsLight
-    if (Test-Path -LiteralPath (Join-Path $shellRoot 'shell\previous\desktop-icons.json')) {
-        & $icons -Action Restore -BinOnly
+}
+
+function Restore-Codex {
+    Stop-Backdrop
+    if ([IO.File]::Exists($appearance)) { & $appearance -Action Restore }
+    foreach ($path in $shortcutPath,$oldShortcut) {
+        if (Test-OwnShortcut $path) { [IO.File]::Delete($path) }
     }
-    if ($state.Wallpaper -and (Test-Path -LiteralPath (Join-Path $shellRoot 'previous\desktop.json'))) {
-        & $wallpaper -Action Restore | Out-Null
-    }
-    if ([IO.File]::Exists($shortcutPath)) {
-        $link = $wsh.CreateShortcut($shortcutPath)
-        if ($link.TargetPath -eq $launcher -and $link.Arguments -eq '--animated') { [IO.File]::Delete($shortcutPath) }
-    }
-    if ($state.Active -and [IO.File]::Exists($helper)) {
-        $running = Get-Process -Name 'Sorvelune Backdrop' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -eq $helper } | Select-Object -First 1
-        if ($running) {
-            $stop = Start-Process -FilePath $helper -ArgumentList '--stop' -WindowStyle Hidden -PassThru
-            if (!$stop.WaitForExit(5000) -or $stop.ExitCode -ne 0 -or !$running.WaitForExit(5000)) {
-                throw 'The chat wallpaper helper did not stop.'
-            }
-        }
-    }
-    $state.Active = $false
+    $state.Codex = $false
     Save-State $state
 }
 
-if ([Environment]::OSVersion.Version.Build -lt 19041) { throw 'This kit requires Windows 10 build 19041 or newer.' }
+function Restore-Windows {
+    if (Test-Path -LiteralPath (Join-Path $shellRoot 'shell-colors\previous\after.json')) { & $colors -Action Restore }
+    Set-WindowsMode $state.WindowsLight
+    if (Test-Path -LiteralPath (Join-Path $shellRoot 'shell\previous\desktop-icons.json')) { & $icons -Action Restore -BinOnly }
+    if ($state.Wallpaper -and (Test-Path -LiteralPath (Join-Path $shellRoot 'previous\desktop.json'))) {
+        & $wallpaper -Action Restore | Out-Null
+    }
+    $state.Windows = $false
+    Save-State $state
+}
+
+function Archive-WindowsBackup($screen) {
+    $previous = (Join-Path $shellRoot 'previous') + '\'
+    if ($state.Wallpaper) {
+        # A restored monitor can still be reading the only surviving copy of its photo.
+        foreach ($monitor in $screen.Screens) {
+            if (!$monitor.File.StartsWith($previous,[StringComparison]::OrdinalIgnoreCase)) { continue }
+            $file = Get-Item -LiteralPath $monitor.File
+            $folder = Join-Path $installed 'restored-wallpapers'
+            [void][IO.Directory]::CreateDirectory($folder)
+            $hash = (Get-FileHash -LiteralPath $file.FullName).Hash
+            $stable = Join-Path $folder ($hash + $file.Extension)
+            if (![IO.File]::Exists($stable)) { [IO.File]::Copy($file.FullName,$stable) }
+            if ((Get-FileHash -LiteralPath $stable).Hash -ne $hash) { throw 'The restored wallpaper copy is damaged.' }
+            $shell = [Sorvelune.Desktop.Wallpaper]::new()
+            try {
+                $shell.Set($monitor.Id,$stable)
+                $actual = $shell.Screens() | Where-Object Id -eq $monitor.Id
+                if ($actual.File -ne $stable) { throw 'Windows did not confirm the restored wallpaper path.' }
+            } finally { $shell.Dispose() }
+        }
+    }
+    $archive = Join-Path $installed ('previous-sessions\' + [Guid]::NewGuid().ToString('N'))
+    foreach ($part in 'previous','shell\previous','shell-colors\previous') {
+        if ($part -eq 'previous' -and !$state.Wallpaper) { continue }
+        $source = Join-Path $shellRoot $part
+        if (Test-Path -LiteralPath $source -PathType Container) {
+            $target = Join-Path $archive $part
+            [void][IO.Directory]::CreateDirectory((Split-Path $target))
+            [IO.Directory]::Move($source,$target)
+        }
+    }
+}
+
+function Install-Windows {
+    Copy-Package (Join-Path $payload 'common\desktop') $shellRoot
+    if (!('Sorvelune.Colors.DesktopColor' -as [type])) { Add-Type -Path (Join-Path $shellRoot 'shell-colors\ColorSignal.cs') }
+    $fresh = !$state.Windows
+    if ($fresh) {
+        $screen = & $wallpaper -Action Status | ConvertFrom-Json
+        $state.Wallpaper = [bool](($null -eq $screen.BackgroundType -or $screen.BackgroundType -eq 0) -and
+            !($screen.Status -band 6) -and !($screen.Screens | Where-Object { !$_.File }))
+        Archive-WindowsBackup $screen
+        $state.WindowsLight = Read-WindowsMode
+        & $icons -Action Snapshot -BinOnly | Out-Null
+        & $colors -Action Backup | Out-Null
+        if ($state.Wallpaper) { & $wallpaper -Action Backup | Out-Null }
+        $state.Windows = $true
+        Save-State $state
+    }
+    try {
+        if ($state.Wallpaper) { & $wallpaper -Action Apply | Out-Null }
+        Set-WindowsMode 0
+        & $colors -Action Preset -AppsMode $AppsMode
+        & $icons -Action Apply -BinOnly
+    } catch {
+        $failure = $_
+        if ($fresh) { Restore-Windows }
+        throw $failure
+    }
+}
+
+function Install-Codex {
+    if ([IO.File]::Exists($shortcutPath) -and !(Test-OwnShortcut $shortcutPath)) {
+        throw 'Rename the existing Codex - Krul Tepes shortcut before installing.'
+    }
+    Stop-Backdrop
+    Copy-Package (Join-Path $payload $rid) (Split-Path $launcher)
+    Copy-Package (Join-Path $PSScriptRoot 'themes') (Split-Path $appearance)
+    Copy-Item -LiteralPath (Join-Path $payload 'common\desktop\shell\sorvelune.ico') -Destination (Join-Path (Split-Path $launcher) 'sorvelune.ico') -Force
+
+    $fresh = !$state.Codex
+    $state.Codex = $true
+    Save-State $state
+    try {
+        & $appearance -Action Apply -Palette $Palette
+        Set-Launcher
+        if ($Action -eq 'Reset') {
+            $custom = Join-Path $installed 'custom'
+            if ([IO.Directory]::Exists($custom)) {
+                $saved = Join-Path $installed 'custom-backups'
+                [void][IO.Directory]::CreateDirectory($saved)
+                [IO.Directory]::Move($custom,(Join-Path $saved ([Guid]::NewGuid().ToString('N'))))
+            }
+            [IO.File]::Delete((Join-Path (Split-Path $launcher) 'wallpaper.disabled'))
+        }
+    } catch {
+        $failure = $_
+        if ($fresh) { Restore-Codex }
+        throw $failure
+    }
+}
+
+if ([Environment]::OSVersion.Version.Build -lt 19041) { throw 'Windows 10 build 19041 or newer is required.' }
 $architecture = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $rid = switch ($architecture) {
     'AMD64' { 'win-x64' }
     'ARM64' { 'win-arm64' }
-    default { throw 'This kit requires 64-bit Windows (x64 or ARM64).' }
+    default { throw '64-bit Windows (x64 or ARM64) is required.' }
 }
-
 $shellRoot = Join-Path $installed 'desktop'
 $wallpaper = Join-Path $shellRoot 'desktop.ps1'
 $icons = Join-Path $shellRoot 'shell\desktop-icons.ps1'
 $colors = Join-Path $shellRoot 'shell-colors\color-state.ps1'
 $launcher = Join-Path $installed 'launcher\Sorvelune Launcher.exe'
 $helper = Join-Path $installed 'launcher\Sorvelune Backdrop.exe'
+$oldShortcut = Join-Path $desktop 'Codex - Sorvelune.lnk'
+$appearance = Join-Path $installed 'themes\codex-appearance.ps1'
+$payload = Join-Path $PSScriptRoot 'payload'
+$windowsSelected = $Component -in 'Both','Windows'
+$codexSelected = $Component -in 'Both','Codex'
 $mutex = [Threading.Mutex]::new($false,"Local\SorveluneWindowsKit-$userId")
 $locked = $false
 try {
     try { $locked = $mutex.WaitOne(10000) } catch [Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw 'Another Sorvelune setup command is running.' }
-
-    $state = $null
+    $state = [pscustomobject]@{ Version=2; User=$userId; Windows=$false; Codex=$false; Wallpaper=$false; WindowsLight=$null }
     if ([IO.File]::Exists($statePath)) {
-        $state = [IO.File]::ReadAllText($statePath) | ConvertFrom-Json
-        if ($state.Version -ne 1 -or $state.User -ne $userId -or $state.WindowsLight -notin @($null,0,1) -or
-            $state.Active -isnot [bool] -or $state.Wallpaper -isnot [bool]) { throw 'Invalid installation record.' }
-    }
-    if ($Action -eq 'Restore' -and !$state) { throw 'This Windows account has no installation to restore.' }
-    if ($Action -eq 'Install') {
-        if ([IO.File]::Exists($shortcutPath)) {
-            $link = $wsh.CreateShortcut($shortcutPath)
-            if (!$state -or $link.TargetPath -ne $launcher -or $link.Arguments -ne '--animated') {
-                throw 'Rename the existing Codex - Sorvelune shortcut before installing.'
-            }
+        $record = [IO.File]::ReadAllText($statePath) | ConvertFrom-Json
+        if ($record.User -ne $userId -or $record.WindowsLight -notin @($null,0,1) -or $record.Wallpaper -isnot [bool]) {
+            throw 'Invalid installation record.'
         }
-        $payload = Join-Path $PSScriptRoot 'payload'
-        $native = Join-Path $payload $rid
-        if (!(Test-Path -LiteralPath (Join-Path $native 'Sorvelune Launcher.exe') -PathType Leaf)) { throw 'The installer payload is incomplete.' }
-        Copy-Package (Join-Path $payload 'common') $installed
-        Copy-Package $native (Split-Path $launcher)
-        Copy-Item -LiteralPath $PSCommandPath -Destination (Join-Path $installed 'Setup.ps1') -Force
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Restore.cmd') -Destination (Join-Path $installed 'Restore.cmd') -Force
+        if ($record.Version -eq 2 -and $record.Windows -is [bool] -and $record.Codex -is [bool]) { $state = $record }
+        elseif ($record.Version -eq 1 -and $record.Active -is [bool]) {
+            $state.Windows = $state.Codex = $record.Active
+            $state.WindowsLight = $record.WindowsLight
+            $state.Wallpaper = $record.Wallpaper
+        } else { throw 'Unsupported installation record.' }
     }
-    if (!('Sorvelune.Colors.DesktopColor' -as [type])) {
-        $scratch = Join-Path $installed '.build'
-        [void][IO.Directory]::CreateDirectory($scratch)
-        $oldTemp,$oldTmp = $env:TEMP,$env:TMP
-        try {
-            $env:TEMP=$env:TMP=$scratch
-            Add-Type -Path (Join-Path $shellRoot 'shell-colors\ColorSignal.cs')
-        } finally { $env:TEMP,$env:TMP=$oldTemp,$oldTmp }
-    }
-
     if ($Action -eq 'Restore') {
-        Restore-Settings
-        Write-Output 'Original Windows appearance restored.'
+        if ($codexSelected -and $state.Codex) { Restore-Codex }
+        if ($windowsSelected -and $state.Windows) {
+            if (!('Sorvelune.Colors.DesktopColor' -as [type])) { Add-Type -Path (Join-Path $shellRoot 'shell-colors\ColorSignal.cs') }
+            Restore-Windows
+        }
         return
     }
-
-    $screen = & $wallpaper -Action Status | ConvertFrom-Json
-    if (!$state) {
-        $static = ($null -eq $screen.BackgroundType -or $screen.BackgroundType -eq 0) -and !($screen.Status -band 6) -and
-            !($screen.Screens | Where-Object { !$_.File })
-        $state = [pscustomobject]@{Version=1; User=$userId; Active=$false; Wallpaper=[bool]$static; WindowsLight=(Read-WindowsMode)}
-        Save-State $state
+    [void][IO.Directory]::CreateDirectory($installed)
+    foreach ($name in 'Setup.ps1','Restore.cmd') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $installed $name) -Force
     }
-    & $icons -Action Snapshot | Out-Null
-    & $colors -Action Backup | Out-Null
-    if ($state.Wallpaper) { & $wallpaper -Action Backup | Out-Null }
-
-    $wasActive = $state.Active
-    try {
-        if ($state.Wallpaper) { & $wallpaper -Action Apply | Out-Null }
-        else { Write-Warning 'The current wallpaper mode is retained (slideshow, Spotlight, or solid color).' }
-
-        Set-WindowsMode 0
-        & $colors -Action Preset
-        & $icons -Action Apply -BinOnly
-        Set-Launcher
-        $state.Active = $true
-        Save-State $state
-    } catch {
-        $failure = $_
-        if (!$wasActive) {
-            try { Restore-Settings }
-            catch { Write-Warning "Rollback needs attention: $($_.Exception.Message). Run Restore.cmd again." }
+    Copy-Package (Join-Path $PSScriptRoot 'Licenses') (Join-Path $installed 'licenses')
+    $newCodex = !$state.Codex
+    if ($codexSelected) { Install-Codex }
+    if ($windowsSelected) {
+        try { Install-Windows }
+        catch {
+            $failure = $_
+            if ($codexSelected -and $newCodex) { Restore-Codex }
+            throw $failure
         }
-        throw $failure
     }
-    Write-Output 'Installed. Use the Codex - Sorvelune desktop shortcut.'
-    if ((Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) -and !(Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue)) {
-        Write-Warning 'Install the official ChatGPT desktop app with Codex before using the shortcut.'
-    }
-    Write-Output "To restore Windows, run Restore.cmd. Settings are saved in $installed."
 } finally {
     if ($locked) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
