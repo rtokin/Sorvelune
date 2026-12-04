@@ -1,0 +1,52 @@
+name: Desktop window compatibility
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  official-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install the official Linux desktop preview and an X11 session
+        run: |
+          curl --proto '=https' -fLsS --retry 2 -o /tmp/chatgpt.deb https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb
+          sudo apt-get -q update
+          sudo apt-get -qy install --no-install-recommends /tmp/chatgpt.deb openbox picom xdotool xvfb xauth x11-utils dbus-x11 python3-xlib python3-pil
+          dpkg-query -W chatgpt
+      - name: Open a signed-out window under a fresh account profile
+        run: |
+          fresh=$(mktemp -d)
+          mkdir -m 700 "$fresh/runtime"
+          env -i HOME="$fresh" USER="$(id -un)" PATH=/usr/bin:/bin LANG=C.UTF-8 XDG_RUNTIME_DIR="$fresh/runtime" XDG_SESSION_TYPE=x11 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 +extension COMPOSITE' bash tests/linux-client-window.sh
+  official-mac:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test the signed-out official app with the production helper
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' -fLsS --retry 2 -o ChatGPT.dmg https://persistent.oaistatic.com/codex-app-prod/Codex.dmg
+          mkdir image
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" ChatGPT.dmg >/dev/null
+          vendor=$(find image -maxdepth 1 -name '*.app' -type d | head -1)
+          ditto "$vendor" "DesktopClient.app"
+          hdiutil detach "$RUNNER_TEMP/image" >/dev/null
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "DesktopClient.app/Contents/Info.plist"
+          codesign --verify "DesktopClient.app"
+          swiftc -O "$GITHUB_WORKSPACE/app/macos/NativeBackdrop.swift" -o portrait
+          swiftc "$GITHUB_WORKSPACE/tests/mac-window-order.swift" -o observe
+          open "$RUNNER_TEMP/DesktopClient.app"
+          ./portrait "$GITHUB_WORKSPACE/design/art/chat-backdrop.jpg" &
+          helper=$!
+          for n in {1..40}; do
+            if ./observe "$helper"; then exit 0; fi
+            sleep 1
+          done
+          exit 1

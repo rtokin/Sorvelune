@@ -53,6 +53,8 @@ python3 scripts/build-macos.py --native-backdrop .build/native-backdrop --output
 
 Проверьте, что сборка нужного коммита в `main` прошла. Выберите свободный номер версии в формате `vX.Y.Z`.
 
+Если менялся настольный клиент OpenAI, запустите в Actions проверку **Desktop window compatibility** через **Run workflow**. Она скачивает действующие пакеты с сайта OpenAI и открывает их без входа в аккаунт. На Ubuntu проверяются прозрачность активного окна и её возврат, на Mac проверяется положение портрета относительно настоящего окна приложения.
+
 ```powershell
 git switch main
 git pull --ff-only origin main

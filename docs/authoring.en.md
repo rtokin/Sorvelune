@@ -43,7 +43,7 @@ On macOS and Linux, Python may be installed as `python3`. Install Pillow in a vi
 | `opening-ink.jpg` | A monochrome close-up with detail in the shadows and a clear point of focus. |
 | `main-scene.jpg` | The colour shot. Keep the eyes or focal object steady as one frame reveals the next. Adjust the anchor points in `layout()` in `design/intro/animation.js`. |
 | `desktop-wallpaper.png` | A 16:9 desktop picture. Leave space for icons and try a centre crop to see what a second monitor might cut off. |
-| `chat-backdrop.jpg` | Put the subject to the right and soften bright details behind the text. The Windows setup window also uses this picture in its header. |
+| `chat-backdrop.jpg` | The conversation portrait on all three platforms. Keep the centre quiet and put the face on the right. The Windows installer also uses this image in its header. |
 
 Change the title and caption in `design/intro/index.html`, and the English caption in `design/intro/animation.js`. For the Codex colours, start with `design/codex/velvet-dark.txt` and `paper-light.txt`. Keep the `codex-theme-v1:` prefix before the JSON. Set `surface` for the background, `ink` for text and `accent` for highlights. The added and removed line colours belong in `semanticColors`. Pick installed typefaces for `fonts.ui`, `fonts.content` and `fonts.code` on your target system.
 
