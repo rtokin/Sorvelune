@@ -8,11 +8,11 @@ const english = {
   preview: 'Preview artwork', chat: 'Codex backdrop', desk: 'Desktop wallpaper',
   downloads: 'Download the theme', releases: 'All releases',
   windows: 'A wine-coloured taskbar, a crowned Recycle Bin and Krul’s portrait behind your chat.',
-  mac: 'Sanguinem wallpaper, an intro for the Codex app and two colour palettes for chat.',
-  macreq: 'macOS 14+ · Codex needed for the intro',
-  linux: 'Play the intro and open Codex in your browser, or launch your local Codex CLI with Krul’s syntax colours.',
+  mac: 'A translucent portrait sits over the right side of the active Codex window. In Codex Web and the kitty terminal, Krul appears behind the text.',
+  macreq: 'macOS 14+ · kitty 0.36+ for the terminal backdrop',
+  linux: 'On X11 with compositing, Krul sits beneath the active Codex window. On Wayland, use the backdrop in Codex Web or open Codex CLI in kitty.',
   linuxreq: 'Python 3.8+ · GNOME for desktop styling', authoring: 'Create your own theme',
-  credits: 'Artwork credits', source: 'Source code', checksum: 'Checksums'
+  credits: 'Artwork credits', source: 'Source code', checksum: 'Checksums', backdropGuide: 'Set up the chat backdrop'
 };
 
 const copyNodes = document.querySelectorAll('[data-copy], [data-label]');
@@ -103,6 +103,7 @@ function showLanguage() {
   }
   document.getElementById('guide').href = repositoryURL + (language === 'ru' ? '#readme' : '/blob/main/docs/README.en.md');
   document.getElementById('authoring').href = repositoryURL + '/blob/main/docs/authoring.' + language + '.md';
+  document.getElementById('backdrop-guide').href = repositoryURL + '/blob/main/docs/backdrop.' + language + '.md';
   showRelease();
 }
 
