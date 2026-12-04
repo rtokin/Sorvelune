@@ -16,7 +16,10 @@
   <ItemGroup>
     <Compile Remove="wallpaper\**\*.cs" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
-    <Content Include="..\..\design\intro\**\*" Link="intro\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <IntroResource Include="index.html;animation.js;grade.js;style.css;video.html;video.css;video.js;media\images.js;fonts\Cormorant-Roman.ttf;fonts\Cormorant-Italic.ttf;fonts\OFL.txt">
+      <Link>intro\%(Identity)</Link>
+    </IntroResource>
+    <Content Include="@(IntroResource->'..\..\design\intro\%(Identity)')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="OnlyWinFormsWebView" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

@@ -1,0 +1,151 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and verify the installer
+        shell: pwsh
+        run: |
+          .\scripts\build-setup.ps1
+          .\scripts\install\install.cmd verify
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          path: |
+            Sorvelune-Setup.exe
+            Sorvelune-Setup.sha256
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and unpack the Linux kit
+        run: |
+          python3 scripts/build-linux.py --output-dir dist
+          cd dist
+          sha256sum -c Sorvelune-Linux.sha256
+          tar -xzf Sorvelune-Linux.tar.gz -C "$RUNNER_TEMP"
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -qy install --no-install-recommends libglib2.0-bin gsettings-desktop-schemas xdg-utils
+      - name: Apply and restore the Codex launcher and GNOME wallpaper
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/sorvelune-data"
+          export XDG_STATE_HOME="$RUNNER_TEMP/sorvelune-state"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/sorvelune-config"
+          export GSETTINGS_BACKEND=keyfile XDG_CURRENT_DESKTOP=GNOME
+          cd "$RUNNER_TEMP/Sorvelune-Linux"
+          wallpaper=$(gsettings get org.gnome.desktop.background picture-uri)
+          launcher="$XDG_DATA_HOME/applications/sorvelune-codex.desktop"
+          python3 install.py install both
+          test -s "$launcher"
+          [[ "$(gsettings get org.gnome.desktop.background picture-uri)" == *desktop-wallpaper.png* ]]
+          python3 install.py install codex
+          python3 install.py restore desktop
+          test "$(gsettings get org.gnome.desktop.background picture-uri)" = "$wallpaper"
+          test -s "$launcher"
+          python3 install.py restore codex
+          test ! -e "$launcher"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux
+          path: dist/Sorvelune-Linux.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and unpack the macOS kit
+        run: |
+          python3 scripts/build-macos.py --output dist/Sorvelune-macOS.zip
+          unzip -q dist/Sorvelune-macOS.zip -d "$RUNNER_TEMP/sorvelune-mac"
+      - name: Check the package and compile the launcher
+        run: |
+          installer="$RUNNER_TEMP/sorvelune-mac/Sorvelune/Install.command"
+          launcher="$HOME/Applications/Codex - Krul Tepes.app"
+          "$installer" check
+          "$installer" install codex
+          codesign --verify "$launcher"
+          test -s "$launcher/Contents/Resources/intro/media/images.js"
+          "$installer" verify-intro
+          "$installer" restore codex
+          test ! -e "$launcher"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos
+          path: dist/Sorvelune-macOS.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  release:
+    needs: [windows, linux, macos]
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: assets
+      - name: Verify the assets and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        working-directory: assets
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tr -d '\r' < Sorvelune-Setup.sha256 | sha256sum --check
+          sha256sum Sorvelune-Setup.exe Sorvelune-Linux.tar.gz Sorvelune-macOS.zip > SHA256SUMS.txt
+
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" != true ]]; then
+              echo "Release $RELEASE_TAG is already published. Use a new tag for new binaries." >&2
+              exit 1
+            fi
+          else
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "Sorvelune $RELEASE_TAG · Krul Tepes" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" Sorvelune-Setup.exe Sorvelune-Setup.sha256 Sorvelune-Linux.tar.gz Sorvelune-macOS.zip SHA256SUMS.txt --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest

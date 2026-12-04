@@ -1,62 +1,54 @@
-# Сборка и публикация
+# Как собрать и выпустить Sorvelune
 
-[К установке](../README.md)
+[Главная](../README.md) · [Запуски сборки](https://github.com/rtokin/Sorvelune/actions/workflows/packages.yml)
 
-## Собрать и проверить установщик
+## Проверить перед выпуском
 
-На Windows x64 или ARM64 установите SDK .NET 10. Сборке нужен доступ к NuGet и загрузчику WebView2 от Microsoft. В PowerShell из корня репозитория выполните:
+При отправке изменений в `main` GitHub Actions запускает **Build packages**. В Windows он собирает EXE для x64 и ARM64, сверяет контрольную сумму и проверяет пакет. В Linux распаковывает tar.gz и проверяет на отдельном профиле GSettings, что обои GNOME и ярлык Codex можно применить и вернуть по отдельности. В macOS распаковывает ZIP, компилирует ярлык, дожидается завершения заставки в WebKit и возвращает прежнее состояние. Кадрирование на разных мониторах и читаемость чата стоит проверить глазами на рабочем столе нужной системы.
+
+Чтобы повторить проверку своей ветки, откройте **Actions → Build packages → Run workflow** и выберите ветку. Её также можно запустить через GitHub CLI:
+
+```powershell
+gh workflow run packages.yml --repo rtokin/Sorvelune --ref main
+```
+
+Готовые сборки появляются в разделе **Artifacts** выбранного запуска. ZIP из этого раздела служит контейнером GitHub Actions. Установщик или архив для пользователя лежит внутри.
+
+## Собрать на своём компьютере
+
+Из корня проекта в Windows выполните команды ниже. Потребуются SDK .NET 10 и интернет для NuGet и подписанного загрузчика WebView2 от Microsoft.
 
 ```powershell
 .\scripts\build-setup.ps1
 .\scripts\install\install.cmd verify
-if ($LASTEXITCODE -ne 0) { throw 'Проверка установщика завершилась ошибкой.' }
-Get-FileHash .\Sorvelune-Setup.exe -Algorithm SHA256
 ```
 
-В корне появятся `Sorvelune-Setup.exe` и `Sorvelune-Setup.sha256`. Первый содержит обе архитектуры, второй нужен для сверки загрузки. Команда `verify` сверяет контрольную сумму, проверяет содержимое пакета и подпись загрузчика WebView2. Тема при такой проверке не применяется.
+Рядом с README появятся `Sorvelune-Setup.exe` и `Sorvelune-Setup.sha256`. Проверка читает пакет и оставляет оформление рабочего стола в покое.
 
-## Подготовить GitHub
+Для сборки двух других архивов нужен Python 3.9 или новее. В Linux и macOS выполните:
 
-В проекте уже есть ветка `main`. Перед отправкой проверьте список файлов и настройки удалённого репозитория. EXE и данные восстановления в Git не входят. Исходники содержат четыре иллюстрации для темы. Условия их распространения разберите до публикации исходников и EXE. [Материалы и права](../design/art/CREDITS.md)
-
-```powershell
-git status --short --branch
-git ls-files
-git remote -v
+```sh
+python3 scripts/build-linux.py --output-dir dist
+python3 scripts/build-macos.py --output dist/Sorvelune-macOS.zip
 ```
 
-После собственных правок создайте коммит. Используйте email GitHub noreply, если хотите скрыть свой основной адрес.
+В Windows для этих же команд используйте `py -3` вместо `python3`. В папке `dist` появятся архивы с именами, которые использует страница загрузки.
+
+## Выпустить версию
+
+Проверьте, что сборка нужного коммита в `main` прошла. Для примера ниже взят тег `v1.0.0`. Для следующего релиза укажите свободный номер в формате `vX.Y.Z`.
 
 ```powershell
-git add -A
-git diff --cached --check
-git diff --cached --stat
-git commit -m "Update Krul Tepes theme"
-```
-
-Чтобы создать новый закрытый репозиторий через GitHub CLI и отправить текущую ветку:
-
-```powershell
-gh auth login
-gh repo create sorvelune --private --source . --remote origin
-git push -u origin main
-```
-
-Если уже создали пустой репозиторий на сайте, подключите его вместо `gh repo create`:
-
-```powershell
-git remote add origin https://github.com/OWNER/REPO.git
-git push -u origin main
-```
-
-## Выпустить установщик
-
-Для первого релиза можно взять тег `v1.0.0`. Для следующего выпуска укажите новый номер. Выполните в папке, где лежат свежие EXE и SHA-256:
-
-```powershell
+git switch main
+git pull --ff-only origin main
 git tag v1.0.0
 git push origin v1.0.0
-gh release create v1.0.0 .\Sorvelune-Setup.exe .\Sorvelune-Setup.sha256 --verify-tag --title "Sorvelune 1.0.0 · Krul Tepes" --notes "Krul Tepes for Windows and Codex"
 ```
 
-Проверьте, что оба файла отображаются в **Releases** именно под этими именами. Командный установщик скачивает их из одного опубликованного релиза. В README и в примере запроса для Codex подставляйте ссылку на этот репозиторий. Для команды, скачивающей без входа в GitHub, репозиторий и релиз должны быть публичными. [Создание релиза через GitHub CLI](https://cli.github.com/manual/gh_release_create)
+Отправка тега запускает сборку того же коммита на трёх системах. После проверок GitHub Actions создаёт черновик, прикрепляет EXE, tar.gz, ZIP и два файла с контрольными суммами, затем публикует релиз. Только задача публикации получает разрешение на запись.
+
+В `SHA256SUMS.txt` перечислены все три пакета. Файл `Sorvelune-Setup.sha256` также нужен командному установщику Windows. В Linux проверить скачанные файлы можно командой `sha256sum --ignore-missing -c SHA256SUMS.txt`. В macOS выполните `shasum -a 256 Sorvelune-macOS.zip` и сравните результат со строкой архива в `SHA256SUMS.txt`.
+
+Если загрузка файлов прервалась, откройте неудавшийся запуск в **Actions** и нажмите **Re-run failed jobs**. Сборка использует загруженные артефакты и дополнит сохранившийся черновик. Для замены уже опубликованных файлов выпустите новый тег. [Релизы Sorvelune](https://github.com/rtokin/Sorvelune/releases) · [Команда создания релиза](https://cli.github.com/manual/gh_release_create)
+
+В архивы включены портреты, обои и шрифт. Для публикации собственной версии условия на эти материалы и на исходный код указаны отдельно. [Материалы](../design/art/CREDITS.md) · [Лицензия на код](../LICENSE)

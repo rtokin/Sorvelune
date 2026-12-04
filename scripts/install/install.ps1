@@ -28,6 +28,37 @@ function Get-GitHubProject {
     throw 'No GitHub origin. Supply -Repository OWNER/REPO or copy the release EXE and SHA-256 file into the project root.'
 }
 
+function Get-ReleaseAssets([string]$project,[string]$folder) {
+    $hashName = [IO.Path]::ChangeExtension($name,'.sha256')
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$project/releases/latest" -Headers @{'User-Agent'='Sorvelune-Setup';Accept='application/vnd.github+json'}
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -notin 401,403,404,429) { throw }
+        # GitHub hides private repositories from anonymous requests.
+        $gh = Get-Command gh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (!$gh) {
+            throw 'The latest release is unavailable publicly. Install GitHub CLI and sign in, or place the release EXE and SHA-256 file in the project root.'
+        }
+        & $gh.Source release download --repo "github.com/$project" --pattern $name --pattern $hashName --dir $folder
+        if ($LASTEXITCODE -ne 0) { throw "GitHub CLI could not download the release from $project. Check gh auth status and your repository access." }
+        foreach ($file in $name,$hashName) {
+            if (![IO.File]::Exists((Join-Path $folder $file))) { throw "Missing release asset: $file" }
+        }
+        return
+    }
+
+    $tag = [Uri]::EscapeDataString([string]$release.tag_name)
+    if (!$tag -or $tag -in '.','..') { throw 'No published release tag.' }
+    $assetNames = @($release.assets | ForEach-Object { $_.name })
+    foreach ($file in $name,$hashName) {
+        if ($file -cnotin $assetNames) { throw "Missing release asset: $file" }
+    }
+    $ProgressPreference = 'SilentlyContinue'
+    foreach ($file in $hashName,$name) {
+        Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$project/releases/download/$tag/$file" -OutFile (Join-Path $folder $file)
+    }
+}
+
 $downloads = Join-Path $root '.build\download'
 $stage = $null
 try {
@@ -39,22 +70,11 @@ try {
     if (![IO.File]::Exists($installer)) {
         if (!$Repository) { $Repository = Get-GitHubProject }
         if ($Repository.Split('/')[1] -in '.','..') { throw 'Invalid GitHub repository.' }
-        $answer = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers @{'User-Agent'='Sorvelune-Setup';Accept='application/vnd.github+json'}
-        $tag = [Uri]::EscapeDataString([string]$answer.tag_name)
-        if (!$tag -or $tag -in '.','..') { throw 'No published release tag.' }
-        $assetNames = @($answer.assets | ForEach-Object { $_.name })
-        $hashName = [IO.Path]::ChangeExtension($name,'.sha256')
-        foreach ($file in $name,$hashName) {
-            if ($file -cnotin $assetNames) { throw "Missing release asset: $file" }
-        }
         $stage = Join-Path $downloads ([Guid]::NewGuid().ToString('N'))
         [void][IO.Directory]::CreateDirectory($stage)
-        $ProgressPreference = 'SilentlyContinue'
-        foreach ($file in $hashName,$name) {
-            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$Repository/releases/download/$tag/$file" -OutFile (Join-Path $stage $file)
-        }
+        Get-ReleaseAssets $Repository $stage
         $installer = Join-Path $stage $name
-        $checksum = Join-Path $stage $hashName
+        $checksum = [IO.Path]::ChangeExtension($installer,'.sha256')
     }
     Confirm-Installer $installer $checksum
     $options = @('--verify-package')

@@ -19,7 +19,8 @@ h1{font:500 clamp(46px,9vw,96px)/.95 Cormorant,Georgia,serif;letter-spacing:-.04
 header p{margin:.6em 0 0;color:#e5d7cc;font-size:13px;letter-spacing:.08em}
 h2,legend{font-size:18px;font-weight:640;margin:0 0 .6em}
 fieldset{border:0;padding:0;margin:1.5em 0 1em;display:flex;gap:.5em;flex-wrap:wrap}label.choice{display:inline-flex;gap:.48em;align-items:center;border:1px solid var(--line);padding:.55em .9em;border-radius:4px;cursor:pointer}input{accent-color:var(--accent)}label:has(input:checked){border-color:var(--accent)}
-.action{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button{background:var(--accent);color:var(--surface);border:0;border-radius:4px;font:600 15px 'Segoe UI',sans-serif;padding:.7em 1em;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid var(--skill);outline-offset:3px}#message{font-size:14px}
+.action{display:flex;align-items:center;gap:10px;flex-wrap:wrap}button{background:var(--accent);color:var(--surface);border:0;border-radius:4px;font:600 15px 'Segoe UI',sans-serif;padding:.7em 1em;cursor:pointer}:focus-visible,label:has(input:focus-visible){outline:2px solid var(--skill);outline-offset:3px}#message{font-size:14px}
+#language{position:absolute;top:14px;right:14px;background:#211c26;color:#f2e6dd;border:1px solid #aa8795;padding:.45em .8em;min-height:36px;font-size:14px}#language:focus-visible{outline-color:#f2e6dd}
 details{margin:.7em 0 1.3em}summary{width:fit-content;cursor:pointer}textarea{width:100%;display:block;margin-top:.5em;height:4.6em;padding:.55em;color:inherit;background:var(--surface);border:1px solid var(--line);font:13px/1.4 'Cascadia Mono',monospace;resize:vertical}
 .tip{margin:.8em 0;font-size:14px}.proof{border:1px solid var(--line)}.sheet{opacity:var(--app-opacity,.855);background:var(--surface);padding:clamp(16px,3vw,30px)}
 .sheet h2{margin-bottom:.25em}.sheet p{max-width:48ch;margin:0 0 .8em}.diff{display:grid;gap:.18em;font:14px/1.5 'Cascadia Mono',Consolas,monospace;overflow-wrap:anywhere}.minus{color:var(--removed)}.plus{color:var(--added)}#fonts{font-size:14px}
@@ -29,38 +30,89 @@ ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,
 @media(max-width:380px){main{padding:10px}.choice{font-size:14px}.diff{font-size:13px}}
 </style></head>
 <body><main>
-<header><img class="poster" src="data:image/jpeg;base64,__ART__" alt="Крул Цепеш на троне"><h1>Krul <i>Tepes</i></h1><p>Sorvelune · Темы для Codex</p></header>
-<fieldset><legend>Вариант оформления</legend><label class="choice"><input type="radio" name="mode" value="0" checked>Тёмная · Бархат</label><label class="choice"><input type="radio" name="mode" value="1">Светлая · Бумага</label></fieldset>
-<div class="action"><button id="copy" type="button">Скопировать тему</button><span id="message" role="status"></span></div>
-<p class="tip">В настройках внешнего вида Codex нажмите «Импорт» на карточке <strong id="card">тёмной темы</strong> и вставьте строку.</p>
-<details id="raw"><summary>Строка для ручного копирования</summary><textarea id="payload" readonly aria-label="Строка импорта" spellcheck="false"></textarea></details>
-<section class="proof" aria-labelledby="caption"><img id="proof-art" alt=""><div class="sheet"><h2 id="caption">Текст поверх фона</h2><p>Пока читаешь переписку, лицо Крул остаётся сбоку. Золото на троне отмечает край рисунка.</p><div class="diff" aria-label="Удалённая и добавленная строки"><span class="minus">− const place = "courtyard";</span><span class="plus">+ const place = "throne";</span></div></div></section>
-<p id="fonts"></p><ul id="swatches" aria-label="Цвета темы"></ul></main>
+<header>
+  <img class="poster" src="data:image/jpeg;base64,__ART__" alt="">
+  <h1 lang="en">Krul <i>Tepes</i></h1>
+  <p data-en="Sorvelune · Codex themes">Sorvelune · Темы для Codex</p>
+  <button type="button" id="language" lang="en">English</button>
+</header>
+<fieldset>
+  <legend data-en="Choose your palette">Выберите палитру</legend>
+  <label class="choice"><input type="radio" name="mode" value="0" checked><span data-en="Velvet · Dark">Бархат · Тёмная</span></label>
+  <label class="choice"><input type="radio" name="mode" value="1"><span data-en="Paper · Light">Бумага · Светлая</span></label>
+</fieldset>
+<div class="action"><button id="copy" type="button" data-en="Copy theme">Скопировать тему</button><span id="message" role="status" aria-atomic="true"></span></div>
+<p class="tip" id="tip"></p>
+<details id="raw"><summary id="raw-label" data-en="Show the import string">Показать строку импорта</summary><textarea id="payload" readonly aria-labelledby="raw-label" spellcheck="false"></textarea></details>
+<section class="proof" aria-labelledby="caption"><img id="proof-art" alt=""><div class="sheet">
+  <h2 id="caption" data-en="Chat preview">Как выглядит переписка</h2>
+  <p data-en="Krul sits on the right. The curtain leaves the centre in shadow so you can read the reply.">Крул сидит справа. Портьера оставляет середину в тени, чтобы ответ было легко читать.</p>
+  <div class="diff"><span class="minus">− const place = "courtyard";</span><span class="plus">+ const place = "throne";</span></div>
+</div></section>
+<p id="fonts"></p><ul id="swatches"></ul></main>
 <script>
 const palettes = __PALETTES__;
 const el = id => document.getElementById(id);
+const headings = [...document.querySelectorAll('[data-en]')].map(node => [node,node.textContent]);
+const copy = {
+  ru: {
+    title: 'Палитры Codex', swatches: ['Фон','Текст','Акцент','Метки навыков','Добавление','Удаление'],
+    dark: 'В настройках внешнего вида Codex нажмите «Импорт» на карточке тёмной темы и вставьте строку.',
+    light: 'В настройках внешнего вида Codex нажмите «Импорт» на карточке светлой темы и вставьте строку.',
+    fonts: (text,code) => text+' для текста · '+code+' для кода',
+    copied: 'Тема скопирована.', manual: 'Строка выделена. Скопируйте её сочетанием '
+  },
+  en: {
+    title: 'Codex palettes', swatches: ['Surface','Text','Accent','Skill tags','Added lines','Removed lines'],
+    dark: 'In Codex appearance settings, choose Import on the dark theme card and paste the string.',
+    light: 'In Codex appearance settings, choose Import on the light theme card and paste the string.',
+    fonts: (text,code) => text+' for text · '+code+' for code',
+    copied: 'Theme copied.', manual: 'The import string is selected. Copy it with '
+  }
+};
+const requested = new URLSearchParams(location.search).get('lang');
+let language = ['ru','en'].includes(requested) ? requested : (navigator.language.startsWith('ru') ? 'ru' : 'en');
 el('proof-art').src = document.querySelector('.poster').src;
 function select(index){
+ const words = copy[language];
  const {code,value} = palettes[index], {theme,variant,codeThemeId} = value;
  const {diffAdded,diffRemoved,skill} = theme.semanticColors;
  const colors = {surface:theme.surface,ink:theme.ink,accent:theme.accent,added:diffAdded,removed:diffRemoved,skill};
  for (const [name,color] of Object.entries(colors)) document.documentElement.style.setProperty('--'+name,color);
  document.documentElement.style.colorScheme = variant;
  document.documentElement.style.setProperty('--app-opacity', (variant === 'dark' ? 218 : 234) / 255);
- const labels = [['Фон',theme.surface],['Текст',theme.ink],['Акцент',theme.accent],['Метки навыков',skill],['Добавление',diffAdded],['Удаление',diffRemoved]];
+ const values = [theme.surface,theme.ink,theme.accent,skill,diffAdded,diffRemoved];
+ const labels = words.swatches.map((label,i)=>[label,values[i]]);
  el('swatches').replaceChildren(...labels.map(([label,color])=>{
    const row=document.createElement('li'),dot=document.createElement('i'),desc=document.createElement('span'),name=document.createElement('b'),hex=document.createElement('small');
    dot.style.setProperty('--color',color); name.textContent=label; hex.textContent=color.toUpperCase();desc.append(name,hex);row.append(dot,desc);return row;
  }));
  const presets={github:'GitHub',xcode:'Xcode'};
  const preset=(presets[codeThemeId] || codeThemeId)+' '+(variant==='dark'?'Dark':'Light');
- el('fonts').textContent=preset+' · '+theme.fonts.ui+' для текста · '+theme.fonts.code+' для кода';
- el('payload').value=code;el('card').textContent=variant==='dark'?'тёмной темы':'светлой темы';el('message').textContent='';
+ el('fonts').textContent=preset+' · '+words.fonts(theme.fonts.ui,theme.fonts.code);
+ el('payload').value=code;el('tip').textContent=words[variant];el('message').textContent='';
 }
+function translate(){
+  const russian = language === 'ru';
+  document.documentElement.lang = language;
+  document.title = 'Krul Tepes · '+copy[language].title;
+  for (const [node,original] of headings) node.textContent = russian ? original : node.dataset.en;
+  el('language').lang = russian ? 'en' : 'ru';
+  el('language').textContent = russian ? 'English' : 'Русский';
+  el('swatches').setAttribute('aria-label',russian ? 'Цвета палитры' : 'Palette colours');
+  select(Number(document.querySelector('[name=mode]:checked').value));
+}
+el('language').addEventListener('click',()=>{
+  language = language === 'ru' ? 'en' : 'ru';
+  translate();
+});
 for(const input of document.querySelectorAll('[name=mode]')) input.addEventListener('change',()=>select(Number(input.value)));
 el('copy').addEventListener('click',async()=>{
- try { await navigator.clipboard.writeText(el('payload').value); el('message').textContent='Тема скопирована.'; }
- catch { el('raw').open=true; el('payload').focus(); el('payload').select(); el('message').textContent='Строка выделена. Нажмите Ctrl+C.'; }
+ try { await navigator.clipboard.writeText(el('payload').value); el('message').textContent=copy[language].copied; }
+ catch {
+   el('raw').open=true; el('payload').focus(); el('payload').select();
+   el('message').textContent=copy[language].manual+(/Mac/i.test(navigator.platform) ? '⌘C.' : 'Ctrl+C.');
+ }
 });
-select(0);
+translate();
 </script></body></html>
