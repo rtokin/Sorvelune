@@ -52,6 +52,12 @@ let assets = new Map();
 const platforms = [...document.querySelectorAll('[data-file]')];
 const checksum = document.getElementById('checksum');
 const status = document.getElementById('release-state');
+const builtVersion = document.documentElement.dataset.release;
+const builtLinks = new Map();
+if (builtVersion) {
+  for (const link of platforms) builtLinks.set(link.dataset.file, link.href);
+  builtLinks.set('SHA256SUMS.txt', checksum.href);
+}
 
 function showRelease() {
   const labels = notices[language];
@@ -103,15 +109,16 @@ function showLanguage() {
 async function checkRelease() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6500);
-  state = 'loading';
-  assets = new Map();
+  state = builtVersion ? 'ready' : 'loading';
+  assets = new Map(builtLinks);
+  version = builtVersion || '';
   showRelease();
   try {
-    if (!navigator.onLine) { state = 'offline'; return; }
+    if (!navigator.onLine) { if (!builtVersion) state = 'offline'; return; }
     const response = await fetch('https://api.github.com/repos/' + repository + '/releases/latest', {
       credentials: 'omit', signal: controller.signal, headers: { Accept: 'application/vnd.github+json' }
     });
-    if (response.status === 404) { state = 'noRelease'; return; }
+    if (response.status === 404) { assets.clear(); state = 'noRelease'; return; }
     if (!response.ok) throw Error('Release lookup failed');
     const data = await response.json();
     if (data.draft || data.prerelease || typeof data.tag_name !== 'string' || !Array.isArray(data.assets)) {
@@ -119,6 +126,7 @@ async function checkRelease() {
     }
     version = data.tag_name;
     const prefix = repositoryURL + '/releases/download/' + encodeURIComponent(version) + '/';
+    assets = new Map();
     for (const file of data.assets) {
       if (file.state === 'uploaded' && file.size > 0 && file.browser_download_url === prefix + encodeURIComponent(file.name)) {
         assets.set(file.name, file.browser_download_url);
@@ -126,7 +134,11 @@ async function checkRelease() {
     }
     state = 'ready';
   } catch {
-    state = navigator.onLine ? 'error' : 'offline';
+    if (builtVersion) {
+      state = 'ready';
+      assets = new Map(builtLinks);
+      version = builtVersion;
+    } else state = navigator.onLine ? 'error' : 'offline';
   } finally {
     clearTimeout(timeout);
     showRelease();
