@@ -127,7 +127,7 @@ jobs:
           "$installer" restore web
           test ! -e "$backdrop"
           "$installer" install portrait
-          lipo -verify_arch x86_64 arm64 "$portrait/native-backdrop"
+          lipo "$portrait/native-backdrop" -verify_arch x86_64 arm64
           codesign --verify "$portrait/native-backdrop"
           cmp design/art/chat-backdrop.jpg "$portrait/chat-backdrop.jpg"
           "$installer" verify-portrait
