@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181419">
+  <meta name="description" content="Тема Krul Tepes для рабочего стола и Codex. Загрузки для Windows, macOS и Linux.">
+  <title>Krul Tepes · Sorvelune</title>
+  <link rel="icon" href="media/sorvelune.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="download.js"></script>
+</head>
+<body>
+  <a class="skip" href="#downloads" data-copy="skip">К загрузкам</a>
+  <header class="mast wrap">
+    <a class="brand" href="https://github.com/rtokin/Sorvelune"><img src="media/sorvelune.ico" width="32" height="32" alt="">Sorvelune</a>
+    <nav aria-label="Меню" data-label="menu">
+      <a class="guide" id="guide" href="https://github.com/rtokin/Sorvelune#readme" data-copy="guide">Руководство</a>
+      <div class="picker" role="group" aria-label="Язык" data-label="language">
+        <button type="button" lang="ru" data-lang="ru" aria-label="Русский" aria-pressed="true">RU</button>
+        <button type="button" lang="en" data-lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="portrait" aria-labelledby="name">
+      <img class="scene" id="scene" src="media/chat-backdrop.jpg" data-wall="media/desktop-wallpaper.png" alt="">
+      <div class="wrap hero">
+        <div class="title-group">
+          <h1 id="name">Krul <i>Tepes</i></h1>
+          <p data-copy="intro">Сангвинем на рабочем столе. Портрет Крул из манги оживает при запуске Codex.</p>
+        </div>
+        <div class="art-picker" role="group" aria-label="Посмотреть фон" data-label="preview">
+          <button type="button" data-art="chat" aria-pressed="true" data-copy="chat">Фон Codex</button>
+          <button type="button" data-art="wall" aria-pressed="false" data-copy="desk">Рабочий стол</button>
+        </div>
+      </div>
+    </section>
+    <section id="downloads" class="downloads wrap" aria-labelledby="download-title">
+      <div class="section-head">
+        <h2 id="download-title" data-copy="downloads">Скачать тему</h2>
+        <a class="releases" href="https://github.com/rtokin/Sorvelune/releases"><span data-copy="releases">Все релизы</span> <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="platforms">
+        <article class="platform">
+          <div class="platform-title"><h3>Windows</h3><span>.exe</span></div>
+          <p data-copy="windows">Винная панель задач, Корзина с короной и портрет за перепиской в Codex.</p>
+          <small>Windows 10 (19041+) / 11 · x64, ARM64</small>
+          <a class="get" data-file="Sorvelune-Setup.exe" data-os="Windows"><span>Windows</span></a>
+        </article>
+        <article class="platform">
+          <div class="platform-title"><h3>macOS</h3><span>.zip</span></div>
+          <p data-copy="mac">Обои Сангвинема и заставка перед открытием приложения Codex. В комплекте две палитры для чата.</p>
+          <small data-copy="macreq">macOS 14+ · для заставки нужен Codex</small>
+          <a class="get" data-file="Sorvelune-macOS.zip" data-os="macOS"><span>macOS</span></a>
+        </article>
+        <article class="platform">
+          <div class="platform-title"><h3>Linux</h3><span>.tar.gz</span></div>
+          <p data-copy="linux">Обои для GNOME и ярлык, который покажет заставку Крул и откроет Codex в браузере.</p>
+          <small>GNOME · Python 3</small>
+          <a class="get" data-file="Sorvelune-Linux.tar.gz" data-os="Linux"><span>Linux</span></a>
+        </article>
+      </div>
+      <div class="release-info">
+        <p id="release-state" role="status">Список выпусков можно посмотреть на GitHub.</p>
+        <a id="checksum" hidden><span data-copy="checksum">Контрольные суммы</span> <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>Sorvelune</span>
+    <div><a href="https://github.com/rtokin/Sorvelune/blob/main/design/art/CREDITS.md" data-copy="credits">Об иллюстрациях</a><a href="https://github.com/rtokin/Sorvelune" data-copy="source">Исходный код</a></div>
+  </footer>
+</body>
+</html>
