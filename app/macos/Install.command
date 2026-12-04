@@ -110,8 +110,15 @@ install_app() {
     /usr/bin/ditto "$here/palettes" "$res/palettes"
     cp "$here/LICENSE" "$here/CREDITS.md" "$res/"
     cp "$here/crest.icns" "$res/applet.icns"
+    # Newer applet templates also carry an icon catalog, which takes precedence.
+    rm -f -- "$res/Assets.car"
     printf '%s\n' "$app_id" > "$res/sorvelune-owner"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $app_id" "$next/Contents/Info.plist"
+    plist="$next/Contents/Info.plist"
+    if /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" >/dev/null 2>&1; then
+        /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $app_id" "$plist"
+    else
+        /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $app_id" "$plist"
+    fi
     /usr/bin/codesign --force --sign - "$next"
     /usr/bin/codesign --verify "$next"
     if [ -d "$launcher" ]; then mv -- "$launcher" "$previous"; fi

@@ -139,13 +139,26 @@ jobs:
           tr -d '\r' < Sorvelune-Setup.sha256 | sha256sum --check
           sha256sum Sorvelune-Setup.exe Sorvelune-Linux.tar.gz Sorvelune-macOS.zip > SHA256SUMS.txt
 
+          cat > "$RUNNER_TEMP/sorvelune-notes.md" <<'NOTES'
+          [Скачать тему · Download Krul Tepes](https://rtokin.github.io/Sorvelune/) · [Инструкция](https://github.com/rtokin/Sorvelune#readme) · [English guide](https://github.com/rtokin/Sorvelune/blob/main/docs/README.en.md)
+
+          | Система / System | Файл / File |
+          | --- | --- |
+          | Windows | `Sorvelune-Setup.exe` |
+          | Linux | `Sorvelune-Linux.tar.gz` |
+          | macOS | `Sorvelune-macOS.zip` |
+
+          В `SHA256SUMS.txt` лежат контрольные суммы трёх пакетов. Для установки через командную строку Windows скачайте также `Sorvelune-Setup.sha256`.
+
+          Check your download against `SHA256SUMS.txt`. For the Windows command-line installer, download `Sorvelune-Setup.sha256` alongside the EXE.
+          NOTES
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft'); then
             if [[ "$draft" != true ]]; then
               echo "Release $RELEASE_TAG is already published. Use a new tag for new binaries." >&2
               exit 1
             fi
           else
-            gh release create "$RELEASE_TAG" --draft --verify-tag --title "Sorvelune $RELEASE_TAG · Krul Tepes" --generate-notes
+            gh release create "$RELEASE_TAG" --draft --verify-tag --title "Sorvelune $RELEASE_TAG · Krul Tepes" --notes-file "$RUNNER_TEMP/sorvelune-notes.md"
           fi
           gh release upload "$RELEASE_TAG" Sorvelune-Setup.exe Sorvelune-Setup.sha256 Sorvelune-Linux.tar.gz Sorvelune-macOS.zip SHA256SUMS.txt --clobber
           gh release edit "$RELEASE_TAG" --draft=false --latest
