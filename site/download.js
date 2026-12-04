@@ -10,7 +10,8 @@ const english = {
   windows: 'A wine-coloured taskbar, a crowned Recycle Bin and Krul’s portrait behind your chat.',
   mac: 'Sanguinem wallpaper, an intro for the Codex app and two colour palettes for chat.',
   macreq: 'macOS 14+ · Codex needed for the intro',
-  linux: 'GNOME wallpaper and a shortcut that plays the intro before opening Codex in your browser.',
+  linux: 'Play the intro and open Codex in your browser, or launch your local Codex CLI with Krul’s syntax colours.',
+  linuxreq: 'Python 3.8+ · GNOME for desktop styling', authoring: 'Create your own theme',
   credits: 'Artwork credits', source: 'Source code', checksum: 'Checksums'
 };
 
@@ -25,7 +26,7 @@ const notices = {
     loading: 'Проверяем файлы в GitHub Releases…',
     empty: 'В последнем релизе пока нет установщиков для этих систем.',
     partial: 'Для остальных систем файлы ещё не опубликованы.',
-    private: 'GitHub не показывает релиз. Проверьте раздел «Все релизы». Для закрытого репозитория понадобится вход.',
+    noRelease: 'Опубликованный релиз пока не найден. Проверить список можно в разделе «Все релизы».',
     error: 'Список загрузок сейчас недоступен. Откройте «Все релизы» на GitHub.',
     offline: 'Нет подключения к GitHub. Загрузки появятся, когда сеть снова будет доступна.',
     download: 'Скачать для', missing: 'Файл ещё не опубликован', pending: 'Проверяем…',
@@ -35,7 +36,7 @@ const notices = {
     loading: 'Checking files in GitHub Releases…',
     empty: 'The latest release has no installers for these systems yet.',
     partial: 'Files for the other systems have yet to be published.',
-    private: 'GitHub did not return a release. Open All releases and sign in if the repository is private.',
+    noRelease: 'No published release was found. Check All releases on GitHub.',
     error: 'The downloads list is unavailable. Check All releases on GitHub.',
     offline: 'GitHub is offline. Downloads will be checked when your connection returns.',
     download: 'Download for', missing: 'File not published yet', pending: 'Checking…',
@@ -51,6 +52,12 @@ let assets = new Map();
 const platforms = [...document.querySelectorAll('[data-file]')];
 const checksum = document.getElementById('checksum');
 const status = document.getElementById('release-state');
+const builtVersion = document.documentElement.dataset.release;
+const builtLinks = new Map();
+if (builtVersion) {
+  for (const link of platforms) builtLinks.set(link.dataset.file, link.href);
+  builtLinks.set('SHA256SUMS.txt', checksum.href);
+}
 
 function showRelease() {
   const labels = notices[language];
@@ -63,7 +70,7 @@ function showRelease() {
       link.textContent = labels.download + ' ' + link.dataset.os;
     } else {
       link.removeAttribute('href');
-      link.textContent = state === 'loading' ? labels.pending : state === 'ready' ? labels.missing : labels.unavailable;
+      link.textContent = state === 'loading' ? labels.pending : ['ready', 'noRelease'].includes(state) ? labels.missing : labels.unavailable;
     }
   }
   const sums = assets.get('SHA256SUMS.txt') || assets.get('Sorvelune-Setup.sha256');
@@ -95,21 +102,23 @@ function showLanguage() {
     item.setAttribute('aria-pressed', String(item.dataset.lang === language));
   }
   document.getElementById('guide').href = repositoryURL + (language === 'ru' ? '#readme' : '/blob/main/docs/README.en.md');
+  document.getElementById('authoring').href = repositoryURL + '/blob/main/docs/authoring.' + language + '.md';
   showRelease();
 }
 
 async function checkRelease() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6500);
-  state = 'loading';
-  assets = new Map();
+  state = builtVersion ? 'ready' : 'loading';
+  assets = new Map(builtLinks);
+  version = builtVersion || '';
   showRelease();
   try {
-    if (!navigator.onLine) { state = 'offline'; return; }
+    if (!navigator.onLine) { if (!builtVersion) state = 'offline'; return; }
     const response = await fetch('https://api.github.com/repos/' + repository + '/releases/latest', {
       credentials: 'omit', signal: controller.signal, headers: { Accept: 'application/vnd.github+json' }
     });
-    if (response.status === 404 || response.status === 401) { state = 'private'; return; }
+    if (response.status === 404) { assets.clear(); state = 'noRelease'; return; }
     if (!response.ok) throw Error('Release lookup failed');
     const data = await response.json();
     if (data.draft || data.prerelease || typeof data.tag_name !== 'string' || !Array.isArray(data.assets)) {
@@ -117,6 +126,7 @@ async function checkRelease() {
     }
     version = data.tag_name;
     const prefix = repositoryURL + '/releases/download/' + encodeURIComponent(version) + '/';
+    assets = new Map();
     for (const file of data.assets) {
       if (file.state === 'uploaded' && file.size > 0 && file.browser_download_url === prefix + encodeURIComponent(file.name)) {
         assets.set(file.name, file.browser_download_url);
@@ -124,7 +134,11 @@ async function checkRelease() {
     }
     state = 'ready';
   } catch {
-    state = navigator.onLine ? 'error' : 'offline';
+    if (builtVersion) {
+      state = 'ready';
+      assets = new Map(builtLinks);
+      version = builtVersion;
+    } else state = navigator.onLine ? 'error' : 'offline';
   } finally {
     clearTimeout(timeout);
     showRelease();
