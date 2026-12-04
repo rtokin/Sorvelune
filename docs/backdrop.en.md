@@ -8,6 +8,8 @@ Start with the client that already holds your conversation. The web app opens cl
 
 Open `Install.command`, choose **Show the portrait in the Mac Codex window**, then open **Codex - Krul Tepes** from your user's Applications folder. The equivalent Terminal command is `./Install.command install portrait`.
 
+This option requires the installed desktop client. OpenAI offers the Mac download for Apple Silicon. On Intel Macs, use the browser or a working Codex CLI installation in kitty. [OpenAI desktop download](https://learn.chatgpt.com/docs/app)
+
 The portrait sits on the right and fades away near the composer. The app's own translucency setting applies to its sidebar. Sorvelune draws a translucent layer over the window, so the picture can tint the text beneath it. Clicks, scrolling and selection go through to Codex. The portrait disappears when you switch apps or shrink the window below 640 × 390 points. Run `./Install.command restore portrait` to remove it and keep the intro launcher. [Codex appearance settings](https://developers.openai.com/codex/app/settings/#appearance)
 
 ## Linux desktop app
@@ -38,3 +40,7 @@ Install **kitty 0.36 or later** and the **Codex CLI**. Your usual terminal keeps
 ## Windows
 
 Open `Sorvelune-Setup.exe`, choose **Create themed Codex shortcut**, then **Apply selection**. Open **Codex - Krul Tepes**. Windows places the picture beneath the app window. Use **Restore previous appearance** in the installer to remove it.
+
+## What we tested in 1.1.0
+
+We opened the official apps on macOS and Ubuntu without signing in. The Mac check verified the portrait's position above the active app. On X11 we verified the opacity change and its restoration. A separate test window received clicks through the portrait. The screenshot above shows a real Codex CLI session with a test conversation. The extension tests used Chromium with a local conversation page. A signed-in cloud conversation was outside that test. [Checks with OpenAI's desktop apps](https://github.com/rtokin/Sorvelune/actions/runs/47433272298) · [Package builds and tests](https://github.com/rtokin/Sorvelune/actions/runs/47433272322)
