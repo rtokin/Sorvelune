@@ -40,7 +40,7 @@ a[href]:hover { color: var(--rose); }
 .mast { justify-content: space-between; min-height: 65px; gap: 12px; }
 .brand { gap: 10px; font: 600 1.7rem Cormorant, Georgia, serif; }
 nav { gap: clamp(14px, 2.8vw, 38px); }
-.guide, .releases, footer a, #checksum { font-size: .88rem; }
+.guide, .releases, footer a, #checksum, #backdrop-guide { font-size: .88rem; }
 .guide, footer a { padding-block: 12px; }
 .picker { gap: 1px; border: 1px solid var(--line); padding: 2px; border-radius: 3px; }
 .picker button { min-width: 39px; min-height: 33px; border: 0; background: none; font-size: .75rem; letter-spacing: .06em; }
@@ -75,7 +75,7 @@ h3 { font-weight: 600; letter-spacing: -.025em; font-size: clamp(1.9rem, 2.6vw, 
 .get[href]::after { content: "↓"; font-size: 1.1rem; line-height: 1; }
 .release-info { flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin-top: 16px; }
 #release-state { color: var(--muted); font-size: .85rem; }
-#checksum { color: var(--gold); }
+#checksum, #backdrop-guide { color: var(--gold); }
 footer { justify-content: space-between; gap: 15px; border-top: 1px solid var(--line); color: var(--muted); padding-block: 12px; }
 footer > span { font: 500 1.25rem Cormorant, Georgia, serif; }
 footer div { flex-wrap: wrap; gap: 5px 20px; }

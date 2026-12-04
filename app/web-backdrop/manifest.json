@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Sorvelune · Krul Tepes",
+  "description": "A portrait behind your Codex conversation. Click the extension to toggle it in an open ChatGPT Work conversation.",
+  "version": "1.1.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "Sorvelune · Toggle Krul Tepes in this chat" },
+  "background": { "service_worker": "toggle.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/codex", "https://chatgpt.com/codex?*", "https://chatgpt.com/codex/*"],
+      "css": ["backdrop.css"],
+      "js": ["route.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["chat-backdrop.jpg"], "matches": ["https://chatgpt.com/*"] }
+  ]
+}

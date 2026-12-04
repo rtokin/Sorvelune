@@ -122,21 +122,46 @@ def desktop_argument(value):
     return '"' + value.replace('\\', '\\\\').replace('%', '%%') + '"'
 
 
-def launcher_files(assets, target):
+def launcher_files(assets, target, browser):
     entries = {}
-    if target == "cli":
+    if target == "x11":
+        helper = assets / "native_x11.py"
+        subprocess.run([sys.executable, helper, "--check"], check=True)
+        args = [sys.executable, helper, assets / "browser-backdrop/chat-backdrop.jpg"]
+    elif target in ("cli", "kitty"):
         codex = shutil.which("codex")
         if not codex:
-            raise ValueError("Install Codex CLI and check that 'codex' is on PATH before selecting --target cli.")
+            raise ValueError("Install Codex CLI and check that 'codex' is on PATH before selecting a terminal launcher.")
         profile = xdg("CODEX_HOME", ".codex")
         theme = profile / "themes" / "krul-tepes.tmTheme"
         entries[theme] = (assets / "krul-tepes.tmTheme").read_bytes()
         args = [sys.executable, assets / "cli.py", Path(codex).absolute()]
+        if target == "kitty":
+            kitty = shutil.which("kitty")
+            if not kitty:
+                raise ValueError("Install kitty 0.36 or later for a terminal portrait, or choose --target cli.")
+            script = assets / "kitty-launch.py"
+            subprocess.run([sys.executable, script, "--check", kitty], check=True)
+            args = [sys.executable, script, Path(kitty).absolute(),
+                    assets / "browser-backdrop/chat-backdrop.jpg", *args]
     else:
-        opener = shutil.which("xdg-open")
+        browsers = {
+            "default": ("xdg-open",),
+            "chrome": ("google-chrome", "google-chrome-stable"),
+            "chromium": ("chromium", "chromium-browser"),
+            "edge": ("microsoft-edge", "microsoft-edge-stable"),
+        }
+        for candidate in browsers[browser]:
+            opener = shutil.which(candidate)
+            if opener:
+                break
         if not opener:
-            raise ValueError("Install xdg-utils to open Codex Web in your browser.")
+            if browser == "default":
+                raise ValueError("Install xdg-utils or select the browser for the launcher with --browser.")
+            raise ValueError(f"No {browser} executable on PATH. Select an installed browser.")
         args = [Path(opener).absolute(), (assets / "intro/index.html").as_uri()]
+        for name in ("manifest.json", "backdrop.css", "chat-backdrop.jpg", "route.js", "toggle.js"):
+            entries[BACKDROP / name] = (assets / "browser-backdrop" / name).read_bytes()
     command = " ".join(desktop_argument(arg) for arg in args)
     terminal = "true" if target == "cli" else "false"
     icon = str(assets / "icon.png").replace("\\", "\\\\")
@@ -149,7 +174,10 @@ def launcher_files(assets, target):
 
 def apply_codex(state, files):
     snapshot = state.setdefault("codex", {})
+    pending = []
     for path, data in files.items():
+        if path.parent == BACKDROP and BACKDROP.is_symlink():
+            raise ValueError(f"Move the symbolic link at {BACKDROP} before installing the browser backdrop.")
         if path.is_symlink() or (path.exists() and not path.is_file()):
             raise ValueError(f"Restore or move the existing {path} before installing.")
         key = str(path)
@@ -157,6 +185,8 @@ def apply_codex(state, files):
         old = snapshot.get(key)
         if current and (not old or current not in old["owned"]):
             raise ValueError(f"Preserving your existing file at {path}. Move or rename it before installing.")
+        pending.append((key, path, data, current))
+    for key, path, data, current in pending:
         digest = hashlib.sha256(data).hexdigest()
         # Recording both hashes makes recovery safe if an upgrade stops before the write.
         snapshot[key] = {"owned": list(dict.fromkeys([digest] + ([current] if current else [])))}
@@ -165,13 +195,37 @@ def apply_codex(state, files):
 
 
 def restore_codex(state):
+    browser = False
     for name, row in state.get("codex", {}).items():
         path = Path(name)
+        if path.parent == BACKDROP:
+            browser = True
+            if BACKDROP.is_symlink():
+                print("Kept symbolic link:", BACKDROP)
+                continue
         if path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() in row["owned"]:
             path.unlink()
         elif path.exists() or path.is_symlink():
             print("Kept edited file:", path)
+    if browser:
+        if BACKDROP.is_dir() and not BACKDROP.is_symlink() and not any(BACKDROP.iterdir()):
+            BACKDROP.rmdir()
+        print("Remove Sorvelune from your browser's extensions page, then reload any open Codex Web tabs.")
     state.pop("codex", None)
+    save(state)
+
+
+def stop_x11(state):
+    if not state.get("native_x11"):
+        return
+    helper = Path(__file__).resolve().parent / "assets/native_x11.py"
+    if os.environ.get("DISPLAY"):
+        result = subprocess.run([sys.executable, helper, "--stop"], check=False)
+        if result.returncode:
+            print("Close the themed ChatGPT window to end the X11 portrait.")
+    else:
+        print("If the themed window is still open in another X11 session, close it to end the portrait.")
+    state.pop("native_x11")
     save(state)
 
 
@@ -179,10 +233,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "restore"))
     parser.add_argument("component", choices=("desktop", "codex", "both"))
-    parser.add_argument("--target", choices=("web", "cli"), help="Codex destination (default: web)")
+    parser.add_argument("--target", choices=("web", "cli", "kitty", "x11"), help="Codex destination (default: web)")
+    parser.add_argument("--browser", choices=("default", "chrome", "chromium", "edge"),
+                        help="Browser for the web launcher (default: system browser)")
     args = parser.parse_args()
     if args.target and (args.action != "install" or args.component == "desktop"):
         parser.error("--target applies only when installing the Codex component")
+    if args.browser and (args.action != "install" or args.component == "desktop" or args.target not in (None, "web")):
+        parser.error("--browser applies only to the Codex Web launcher")
     if sys.platform != "linux":
         parser.error("Use this installer on Linux.")
     import fcntl
@@ -193,6 +251,8 @@ def main():
         desktop = args.component in ("desktop", "both")
         codex = args.component in ("codex", "both")
         if args.action == "restore":
+            if codex:
+                stop_x11(state)
             if desktop and "desktop" in state:
                 restore_desktop(state)
             if codex and "codex" in state:
@@ -202,26 +262,37 @@ def main():
         release = install_assets()
         assets = release / "assets"
         desired = desktop_values(assets / "desktop-wallpaper.png") if desktop else {}
-        files = launcher_files(assets, args.target or "web") if codex else {}
+        files = launcher_files(assets, args.target or "web", args.browser or "default") if codex else {}
         fresh = {"desktop", "codex"} - state.keys()
         try:
             if codex:
                 apply_codex(state, files)
+                if args.target == "x11":
+                    state["native_x11"] = True
+                    save(state)
+                else:
+                    stop_x11(state)
             if desktop:
                 apply_desktop(state, desired)
         except (OSError, ValueError, subprocess.SubprocessError):
             if "desktop" in fresh and "desktop" in state:
                 restore_desktop(state)
             if "codex" in fresh and "codex" in state:
+                stop_x11(state)
                 restore_codex(state)
             raise
         print("Installed:", args.component)
+        if codex and args.target in (None, "web"):
+            print("For the Codex Web portrait, choose Load unpacked on the extensions page of your usual Chrome or Edge profile.")
+            print("Extension folder:", BACKDROP)
+            print("If already added, reload the extension and the Codex tab.")
         print("Restore with Python 3:", release / "install.py", "restore", args.component)
 
 
 if __name__ == "__main__":
     try:
         DATA = xdg("XDG_DATA_HOME", ".local/share")
+        BACKDROP = DATA / "sorvelune" / "browser-backdrop"
         RECORD = xdg("XDG_STATE_HOME", ".local/state") / "sorvelune" / "appearance.json"
         main()
     except (OSError, ValueError, subprocess.SubprocessError) as error:

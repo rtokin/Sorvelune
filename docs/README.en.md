@@ -11,10 +11,10 @@ A manga portrait comes into view first. Pink hair, gold carving and the velvet b
 | Platform | Release asset | What you get |
 | --- | --- | --- |
 | Windows 10 (build 19041+) or 11, x64 or ARM64 | `Sorvelune-Setup.exe` | Animated Codex shortcut, chat backdrop, Velvet and Paper palettes, wallpaper, Start and taskbar accent, full and empty Recycle Bin icons. |
-| macOS 14+ | `Sorvelune-macOS.zip` | A WebKit intro that opens your installed Codex app, palettes with Mac fonts, and static desktop wallpaper. |
-| Linux with Python 3.8+ | `Sorvelune-Linux.tar.gz` | An application menu entry for Codex Web or the local Codex CLI. GNOME also supports wallpaper and a pink accent on versions that expose that setting. |
+| macOS 14+ | `Sorvelune-macOS.zip` | Intro, palettes, wallpaper and a translucent portrait over the right side of the desktop app. The web and kitty options put the art underneath the conversation text. |
+| Linux with Python 3.8+ | `Sorvelune-Linux.tar.gz` | Artwork beneath the native app on X11 with a compositor. The web and Codex CLI options also work on Wayland. GNOME users can apply wallpaper and, where supported, a pink accent. |
 
-Desktop styling and the Codex launcher install independently. The picture behind the conversation uses a Windows-specific helper. On macOS, the artwork appears in the intro and on the desktop. On Linux the web launcher plays the artwork in your browser, while the CLI launcher uses a short terminal title.
+Desktop styling and the Codex launcher install independently. Start with the client you already use for the project. The desktop app, a cloud conversation and the terminal each handle the image differently. [Show the portrait in your conversation](backdrop.en.md)
 
 ### Windows
 
@@ -24,7 +24,7 @@ Install the official Codex app to use the shortcut. The unsigned installer uses 
 
 ### macOS
 
-Extract the ZIP, then open `Install.command` inside the `Sorvelune` folder. Choose the launcher, the wallpaper, or both. Open **Codex - Krul Tepes** from `~/Applications`. Automatic palette installation requires Python 3.9+ and a compatible Codex desktop app. The installer's palette options also copy an import string for Codex appearance settings. To restore both components, run `./Install.command restore both` in the extracted folder. [Mac setup guide](../app/macos/README.md)
+Extract the ZIP, then open `Install.command` inside the `Sorvelune` folder. Choose the launcher, the wallpaper, or the portrait for the Mac window. Open **Codex - Krul Tepes** from `~/Applications`. Automatic palette installation requires Python 3.9+ and a compatible Codex desktop app. The installer can also copy a palette for manual import. To remove just the portrait, run `./Install.command restore portrait`. To remove all installed components, run `./Install.command restore all` and remove any browser extension you loaded. [Mac setup guide](../app/macos/README.md)
 
 ### Linux
 

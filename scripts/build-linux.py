@@ -6,6 +6,8 @@ import hashlib
 import io
 import json
 import struct
+import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -27,7 +29,7 @@ def icon_png():
     return max(candidates)[1]
 
 
-def files():
+def files(backdrop):
     linux = ROOT / "app/linux"
     art = ROOT / "design/art"
     intro = ROOT / "design/intro"
@@ -37,7 +39,10 @@ def files():
     yield "assets/CREDITS.md", (art / "CREDITS.md").read_bytes()
     yield "assets/desktop-wallpaper.png", (art / "desktop-wallpaper.png").read_bytes()
     yield "assets/icon.png", icon_png()
-    for filename in ("krul-tepes.tmTheme", "cli.py"):
+    for path in sorted(backdrop.rglob("*")):
+        if path.is_file():
+            yield "assets/browser-backdrop/" + path.relative_to(backdrop).as_posix(), path.read_bytes()
+    for filename in ("krul-tepes.tmTheme", "cli.py", "kitty-launch.py", "native_x11.py"):
         yield "assets/" + filename, (linux / filename).read_bytes()
     for name in ("style.css", "animation.js", "grade.js", "fonts/Cormorant-Roman.ttf",
                  "fonts/Cormorant-Italic.ttf", "fonts/OFL.txt"):
@@ -59,9 +64,12 @@ def build(destination):
     target = destination / (NAME + ".tar.gz")
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         pending = Path(tmp) / target.name
+        backdrop = Path(tmp) / "browser-backdrop"
+        subprocess.run([sys.executable, str(ROOT / "scripts/build-web-backdrop.py"),
+                        "--output-dir", str(backdrop)], check=True)
         with pending.open("wb") as stream, gzip.GzipFile(filename="", fileobj=stream, mode="wb", mtime=0) as compressed:
             with tarfile.open(fileobj=compressed, mode="w") as archive:
-                for name, data in files():
+                for name, data in files(backdrop):
                     item = tarfile.TarInfo(NAME + "/" + name)
                     item.size = len(data)
                     item.mode = 0o644

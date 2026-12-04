@@ -5,7 +5,9 @@ import base64
 import json
 import os
 from pathlib import Path
+import platform
 import struct
+import subprocess
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -34,11 +36,50 @@ def crest_icon():
     return b"icns" + struct.pack(">I", 8 + len(content)) + content
 
 
-def theme_files():
+def native_backdrop(binary):
+    if binary:
+        contents = binary.read_bytes()
+    else:
+        if platform.system() != "Darwin":
+            raise SystemExit("Build on macOS with Xcode Command Line Tools, or pass --native-backdrop with the universal helper built on a Mac.")
+        with tempfile.TemporaryDirectory() as work:
+            parts = []
+            for arch in ("arm64", "x86_64"):
+                part = Path(work) / arch
+                subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-O", "-target", arch + "-apple-macos14.0",
+                                str(MAC / "NativeBackdrop.swift"), "-o", str(part)], check=True)
+                parts.append(str(part))
+            executable = Path(work) / "native-backdrop"
+            subprocess.run(["xcrun", "lipo", "-create", *parts, "-output", str(executable)], check=True)
+            subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(executable)], check=True)
+            subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(executable)], check=True)
+            contents = executable.read_bytes()
+    if len(contents) < 48 or struct.unpack_from(">II", contents) != (0xcafebabe, 2):
+        raise ValueError("Expected a universal Mach-O helper with two architectures.")
+    arches = set()
+    for pos in (8, 28):
+        arch, _, offset, size, _ = struct.unpack_from(">IIIII", contents, pos)
+        if size < 32 or offset < 48 or offset + size > len(contents) or contents[offset:offset+4] != b"\xcf\xfa\xed\xfe":
+            raise ValueError("Invalid 64-bit Mach-O slice.")
+        arches.add(arch)
+    if arches != {0x01000007, 0x0100000c}:
+        raise ValueError("Expected an x86_64 and an arm64 helper.")
+    return contents
+
+
+def theme_files(binary):
     for name in ("Install.command", "desktop.js", "launcher.js", "appearance.py", "README.md"):
         yield name, (MAC / name).read_bytes()
     yield "LICENSE", (ROOT / "LICENSE").read_bytes()
     yield "CREDITS.md", (ART / "CREDITS.md").read_bytes()
+    backdrop = (ART / "chat-backdrop.jpg").read_bytes()
+    yield "native-backdrop/native-backdrop", native_backdrop(binary)
+    yield "native-backdrop/chat-backdrop.jpg", backdrop
+    yield "terminal/terminal.command", (MAC / "terminal.command").read_bytes()
+    yield "terminal/chat-backdrop.jpg", backdrop
+    for name in ("manifest.json", "backdrop.css", "route.js", "toggle.js"):
+        yield "browser-backdrop/" + name, (ROOT / "app" / "web-backdrop" / name).read_bytes()
+    yield "browser-backdrop/chat-backdrop.jpg", backdrop
     yield "crest.icns", crest_icon()
     yield "desktop-wallpaper.png", (ART / "desktop-wallpaper.png").read_bytes()
     yield "intro/webkit.js", (MAC / "webkit.js").read_bytes()
@@ -65,16 +106,17 @@ def theme_files():
         yield "palettes/" + name, (prefix + ":" + json.dumps(palette, separators=(",", ":")) + "\n").encode()
 
 
-def build(path):
+def build(path, binary=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
     try:
         with ZipFile(temporary, "w") as archive:
-            for name, data in theme_files():
+            for name, data in theme_files(binary):
                 entry = ZipInfo("Sorvelune/" + name)
                 entry.create_system = 3
-                entry.external_attr = (0o100755 if name.endswith(".command") else 0o100644) << 16
+                executable = name.endswith(".command") or name == "native-backdrop/native-backdrop"
+                entry.external_attr = (0o100755 if executable else 0o100644) << 16
                 archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
         os.replace(temporary, path)
     finally:
@@ -85,4 +127,6 @@ def build(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist" / "Sorvelune-macOS.zip")
-    build(parser.parse_args().output)
+    parser.add_argument("--native-backdrop", type=Path, help="Reuse a universal helper already compiled on macOS.")
+    options = parser.parse_args()
+    build(options.output, options.native_backdrop)

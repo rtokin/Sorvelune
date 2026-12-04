@@ -1,0 +1,43 @@
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-sorvelune-portrait] {
+    --sorvelune-veil: linear-gradient(100deg, #fcf6f2e8 12%, #f9f0ebe0 51%, #f1e0dbba 100%);
+    --sorvelune-base: #f7eeea;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html[data-sorvelune-portrait]:not(.light, [data-theme="light"]) {
+      --sorvelune-veil: linear-gradient(100deg, #18131bdf 10%, #22171ed1 51%, #22151d87 100%);
+      --sorvelune-base: #211820;
+    }
+  }
+
+  html[data-sorvelune-portrait]:is(.dark, [data-theme="dark"]) {
+    --sorvelune-veil: linear-gradient(100deg, #18131bdf 10%, #22171ed1 51%, #22151d87 100%);
+    --sorvelune-base: #211820;
+  }
+
+  /* Keep the browser's own text, bubbles, input controls and code colours. */
+  html[data-sorvelune-portrait="manual"] :is(main, [role="main"]),
+  html[data-sorvelune-portrait] :is(main, [role="main"]):has(
+    :is(#prompt-textarea, [data-testid*="composer"] textarea, form [contenteditable="true"][role="textbox"],
+        [contenteditable="true"].ProseMirror, [data-message-author-role], [data-testid^="conversation-turn"], [role="log"])
+  ),
+  html[data-sorvelune-portrait] body:not(:has(main, [role="main"])) [role="log"],
+  html[data-sorvelune-portrait] body:not(:has(main, [role="main"], [role="log"])) :is([data-radix-scroll-area-viewport], .overflow-y-auto):has(
+    :is([data-message-author-role], [data-testid^="conversation-turn"], article)
+  ) {
+    background-color: var(--sorvelune-base) !important;
+    background-image: var(--sorvelune-veil), url("chrome-extension://__MSG_@@extension_id__/chat-backdrop.jpg") !important;
+    background-size: cover !important;
+    background-repeat: no-repeat !important;
+    background-position: 70% center !important;
+  }
+
+  /* An opaque scrolling wrapper can cover the entire main surface. Clear only
+     the wrappers leading to a turn, leaving the turn's contents untouched. */
+  html[data-sorvelune-portrait] :is(main, [role="main"]) :is(div, section, [role="log"]):has(
+    :is([data-message-author-role], [data-testid^="conversation-turn"], [role="log"] > article, form textarea, form [contenteditable="true"])
+  ):not(:is(aside, nav, [role="dialog"], pre, form) *) {
+    background-color: transparent !important;
+  }
+}

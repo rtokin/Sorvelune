@@ -40,7 +40,30 @@ function showIntro(folder) {
     return false;
 }
 
+function startPortrait(verify) {
+    const base = ObjC.unwrap($.NSHomeDirectory()) + '/Library/Application Support/Sorvelune/macOS/';
+    const root = base + 'native-backdrop/';
+    const files = $.NSFileManager.defaultManager;
+    if (!files.fileExistsAtPath(base + '.native-backdrop.sha256') || !files.isExecutableFileAtPath(root + 'native-backdrop')) {
+        if (verify) throw Error('Install the portrait component first.');
+        return;
+    }
+    const portrait = $.NSTask.alloc.init;
+    portrait.launchPath = root + 'native-backdrop';
+    const photo = root + 'chat-backdrop.jpg';
+    portrait.arguments = verify ? ['--verify', photo] : [photo];
+    portrait.launch;
+    if (verify) {
+        portrait.waitUntilExit;
+        if (portrait.terminationStatus !== 0) throw Error('Portrait verification failed.');
+    }
+}
+
 function run(argv) {
+    if (argv && argv[0] === 'verify-portrait') {
+        startPortrait(true);
+        return 'Rendered the portrait through the installed launcher helper.';
+    }
     if (argv && argv[0] === 'verify-intro') {
         const app = $.NSApplication.sharedApplication;
         app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
@@ -64,4 +87,5 @@ function run(argv) {
     try { showIntro($.NSBundle.mainBundle.resourceURL.URLByAppendingPathComponent('intro')); }
     catch (error) { console.log('Sorvelune intro: ' + error.message); }
     if (!workspace.openURL(client)) throw Error('macOS could not open Codex.');
+    startPortrait(false);
 }
